@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Engineering Support Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:    #2563eb;
+      --blue-dark: #1d4ed8;
+      --purple:  #7c3aed;
+      --teal:    #0d9488;
+      --orange:  #ea580c;
+      --bg:      #0f172a;
+      --surface: #1e293b;
+      --surface2:#273449;
+      --border:  #334155;
+      --text:    #f1f5f9;
+      --muted:   #94a3b8;
+      --green:   #22c55e;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 16px 64px;
+    }
+
+    /* ── Hero banner ── */
+    .hero {
+      width: 100%;
+      background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 40%, #0c1a2e 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 56px 16px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 50%, rgba(124,58,237,0.18) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 60% at 80% 40%, rgba(37,99,235,0.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(37,99,235,0.2);
+      border: 1px solid rgba(37,99,235,0.4);
+      color: #93c5fd;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .hero-badge .pulse {
+      width: 6px; height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .hero h1 {
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #e2e8f0 0%, #93c5fd 50%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1rem;
+      max-width: 480px;
+      margin: 0 auto 24px;
+      line-height: 1.6;
+    }
+
+    .tech-tags {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .tech-tag {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .tech-tag.snowflake { background: rgba(41,182,246,0.12); border: 1px solid rgba(41,182,246,0.3); color: #7dd3fc; }
+    .tech-tag.spark     { background: rgba(234,88,12,0.12);  border: 1px solid rgba(234,88,12,0.3);  color: #fb923c; }
+    .tech-tag.etl       { background: rgba(34,197,94,0.12);  border: 1px solid rgba(34,197,94,0.3);  color: #4ade80; }
+
+    .tech-tag .icon { font-size: 1rem; }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      display: flex;
+      gap: 0;
+      width: 100%;
+      max-width: 760px;
+      margin: 28px 0 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .stat {
+      flex: 1;
+      background: var(--surface);
+      padding: 14px 0;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+
+    .stat:last-child { border-right: none; }
+
+    .stat-value {
+      font-size: 1.3rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── Main card ── */
+    .main { width: 100%; max-width: 760px; margin-top: 28px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+    }
+
+    .card-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      resize: none;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-size: 0.94rem;
+      font-family: inherit;
+      line-height: 1.55;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      height: 84px;
+    }
+
+    textarea::placeholder { color: #475569; }
+
+    textarea:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+    }
+
+    .ask-btn {
+      background: linear-gradient(135deg, var(--blue) 0%, var(--purple) 100%);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 22px;
+      height: 46px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ask-btn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+    .ask-btn:active:not(:disabled) { transform: translateY(0); }
+    .ask-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Example chips ── */
+    .examples-section { margin-top: 18px; }
+
+    .examples-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+    .chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 13px;
+      font-size: 0.77rem;
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      font-family: inherit;
+    }
+
+    .chip:hover {
+      background: rgba(37,99,235,0.15);
+      border-color: rgba(37,99,235,0.4);
+      color: #93c5fd;
+    }
+
+    /* ── Response ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+    #response-area { display: none; }
+
+    .response-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .response-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+
+    .response-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .gemini-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      background: rgba(124,58,237,0.2);
+      border: 1px solid rgba(124,58,237,0.35);
+      color: #c4b5fd;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    #answer {
+      font-size: 0.92rem;
+      line-height: 1.75;
+      color: #cbd5e1;
+    }
+
+    #answer strong { color: var(--text); }
+
+    #answer code {
+      background: rgba(99,102,241,0.15);
+      color: #a5b4fc;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 0.84em;
+    }
+
+    #answer pre {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      color: #e6edf3;
+      padding: 16px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      margin: 12px 0;
+      font-size: 0.83rem;
+      line-height: 1.65;
+      font-family: "SF Mono", "Fira Code", monospace;
+    }
+
+    #answer pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+    /* ── Loading ── */
+    #loading {
+      display: none;
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    .loading-inner {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-text { color: #f87171; font-size: 0.9rem; }
+
+    /* ── History ── */
+    #history { width: 100%; max-width: 760px; margin-top: 20px; }
+
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .history-item::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: linear-gradient(180deg, var(--blue), var(--purple));
+      border-radius: 3px 0 0 3px;
+    }
+
+    .history-q-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #60a5fa;
+      margin-bottom: 5px;
+    }
+
+    .history-question {
+      font-size: 0.92rem;
+      color: var(--text);
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+
+    .history-a-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #a78bfa;
+      margin-bottom: 8px;
+    }
+
+    .history-answer {
+      font-size: 0.88rem;
+      line-height: 1.7;
+      color: #94a3b8;
+    }
+
+    .history-answer strong { color: #cbd5e1; }
+
+    .history-answer code {
+      background: rgba(99,102,241,0.15);
+      color: #a5b4fc;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 0.83em;
+    }
+
+    .history-answer pre {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      color: #e6edf3;
+      padding: 13px 15px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 8px 0;
+      font-size: 0.81rem;
+      font-family: "SF Mono", "Fira Code", monospace;
+      line-height: 1.6;
+    }
+
+    .history-answer pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+  </style>
+</head>
+<body>
+
+  <div class="hero">
+    <div class="hero-badge">
+      <span class="pulse"></span>
+      AI-Powered · Gemini 2.5 Flash
+    </div>
+    <h1>Data Engineering<br>Support Agent</h1>
+    <p>Instant answers for Snowflake, Spark, and ETL issues — powered by a curated knowledge base and Gemini.</p>
+    <div class="tech-tags">
+      <span class="tech-tag snowflake"><span class="icon">❄️</span> Snowflake</span>
+      <span class="tech-tag spark"><span class="icon">⚡</span> Apache Spark</span>
+      <span class="tech-tag etl"><span class="icon">🔄</span> ETL Pipelines</span>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <div class="stats-bar">
+      <div class="stat">
+        <div class="stat-value">12</div>
+        <div class="stat-label">KB Articles</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">3</div>
+        <div class="stat-label">Technologies</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="q-count">0</div>
+        <div class="stat-label">Questions Asked</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 16px;">
+      <div class="card-label">Ask a question</div>
+
+      <div class="input-row">
+        <textarea id="question" placeholder='e.g. "My Spark executor keeps crashing with OutOfMemoryError"'></textarea>
+        <button class="ask-btn" id="ask-btn" onclick="askQuestion()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          Ask
+        </button>
+      </div>
+
+      <div class="examples-section">
+        <div class="examples-label">Try an example →</div>
+        <div class="chips">
+          <button class="chip" onclick="fillExample(this)">Snowflake credits too high</button>
+          <button class="chip" onclick="fillExample(this)">Spark OOM on executor</button>
+          <button class="chip" onclick="fillExample(this)">ETL duplicate records</button>
+          <button class="chip" onclick="fillExample(this)">COPY INTO skipping rows</button>
+          <button class="chip" onclick="fillExample(this)">Spark data skew</button>
+          <button class="chip" onclick="fillExample(this)">ETL missing records</button>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div id="loading">
+        <div class="loading-inner">
+          <div class="spinner"></div>
+          Searching knowledge base and generating answer…
+        </div>
+      </div>
+
+      <div id="response-area">
+        <div class="response-header">
+          <div class="response-title">
+            <div class="response-dot"></div>
+            Answer
+          </div>
+          <span class="gemini-badge">Gemini 2.5 Flash</span>
+        </div>
+        <div id="answer"></div>
+      </div>
+    </div>
+
+    <div id="history"></div>
+  </div>
+
+  <script>
+    let questionCount = 0;
+
+    function fillExample(btn) {
+      document.getElementById("question").value = btn.textContent;
+      document.getElementById("question").focus();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function renderMarkdown(text) {
+      text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+        `<pre><code>${escapeHtml(code.trim())}</code></pre>`
+      );
+      text = text.replace(/`([^`]+)`/g, (_, c) => `<code>${escapeHtml(c)}</code>`);
+      text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/\n/g, '<br>');
+      return text;
+    }
+
+    async function askQuestion() {
+      const input    = document.getElementById("question");
+      const question = input.value.trim();
+      if (!question) return;
+
+      const btn         = document.getElementById("ask-btn");
+      const responseArea = document.getElementById("response-area");
+      const answerEl    = document.getElementById("answer");
+      const loadingEl   = document.getElementById("loading");
+
+      btn.disabled = true;
+      responseArea.style.display = "none";
+      loadingEl.style.display = "block";
+
+      try {
+        const res  = await fetch("/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question })
+        });
+        const data = await res.json();
+
+        loadingEl.style.display = "none";
+        responseArea.style.display = "block";
+
+        if (data.error) {
+          answerEl.innerHTML = `<span class="error-text">⚠️ ${escapeHtml(data.error)}</span>`;
+        } else {
+          answerEl.innerHTML = renderMarkdown(data.answer);
+          addToHistory(question, data.answer);
+          questionCount++;
+          document.getElementById("q-count").textContent = questionCount;
+          input.value = "";
+        }
+      } catch (err) {
+        loadingEl.style.display = "none";
+        responseArea.style.display = "block";
+        answerEl.innerHTML = `<span class="error-text">⚠️ Request failed. Is the server running?</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function addToHistory(question, answer) {
+      const history = document.getElementById("history");
+      const item    = document.createElement("div");
+      item.className = "history-item";
+      item.innerHTML = `
+        <div class="history-q-label">Question</div>
+        <div class="history-question">${escapeHtml(question)}</div>
+        <div class="history-a-label">Answer</div>
+        <div class="history-answer">${renderMarkdown(answer)}</div>
+      `;
+      history.prepend(item);
+    }
+
+    document.getElementById("question").addEventListener("keydown", e => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) askQuestion();
+    });
+  </script>
+
+</body>
+</html>
