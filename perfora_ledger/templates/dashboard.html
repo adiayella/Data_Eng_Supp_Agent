@@ -80,10 +80,19 @@
 
 <div class="card">
   <h2>Decision log — every idea ever processed (permanent)</h2>
+  {% set c = summary.counts %}
+  <div id="tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+    <button type="button" class="tab active" data-f="all">All ({{ summary.total_ideas_processed }})</button>
+    <button type="button" class="tab" data-f="Backed">Backed ({{ c.Backed }})</button>
+    <button type="button" class="tab" data-f="pipeline">In pipeline ({{ pipeline|length }})</button>
+    <button type="button" class="tab" data-f="Parked">Parked ({{ c.Parked }})</button>
+    <button type="button" class="tab" data-f="Rejected">Rejected ({{ c.Rejected }})</button>
+  </div>
   <table>
     <tr><th>Idea</th><th>Kind</th><th>Score</th><th>Decision</th><th>Live status</th><th></th></tr>
     {% for d in log %}
-    <tr>
+    {% set inflight = d.decision == 'Backed' and d.live.execution and d.live.execution.stage not in ('Shipped','Killed') %}
+    <tr class="logrow" data-decision="{{ d.decision }}" data-pipeline="{{ 'yes' if inflight else 'no' }}">
       <td>{{ d.idea_text }}<br><span class="muted" style="font-size:12px">{{ d.idea_id }} · {{ d.source_type.replace('_',' ') }} · {{ d.logged_at[:10] }}</span></td>
       <td><span class="pill {{ d.kind }}">{{ d.kind }}</span></td>
       <td><strong>{{ d.scoring.final_weighted_score }}</strong><span class="muted">/5</span>
@@ -104,6 +113,37 @@
     <tr><td colspan="6" class="muted">No ideas processed yet. Feed source material above or run <code>python -m perfora_ledger.cli demo</code>.</td></tr>
     {% endfor %}
   </table>
+  <p id="emptymsg" class="muted" hidden>No ideas in this view.</p>
 </div>
+
+<style>
+  .tab{background:var(--bg);color:var(--muted);border:1px solid var(--line);
+       padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;cursor:pointer}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+</style>
+<script>
+(function(){
+  var tabs=document.querySelectorAll('#tabs .tab'),
+      rows=document.querySelectorAll('tr.logrow'),
+      empty=document.getElementById('emptymsg');
+  function apply(f){
+    var shown=0;
+    rows.forEach(function(r){
+      var ok = f==='all' ? true
+             : f==='pipeline' ? r.dataset.pipeline==='yes'
+             : r.dataset.decision===f;
+      r.hidden=!ok; if(ok) shown++;
+    });
+    empty.hidden = shown>0;
+  }
+  tabs.forEach(function(t){
+    t.addEventListener('click',function(){
+      tabs.forEach(function(x){x.classList.remove('active')});
+      t.classList.add('active');
+      apply(t.dataset.f);
+    });
+  });
+})();
+</script>
 
 {% endblock %}
