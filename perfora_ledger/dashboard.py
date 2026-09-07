@@ -28,9 +28,27 @@ def create_app(ledger_path: str | None = None) -> Flask:
         for d in reversed(decisions):  # newest first
             idea = state.get(d["idea_id"], {})
             log.append({**d, "live": idea})
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        pipeline = []
+        for idea in state.values():
+            ex = idea.get("execution")
+            if idea["decision"] != "Backed" or not ex:
+                continue
+            days = (now - datetime.fromisoformat(ex["updated_at"])).days
+            pipeline.append({
+                "id": idea["id"], "text": idea["text"],
+                "stage": ex["stage"], "progress_pct": ex["progress_pct"],
+                "days_since_update": days, "score": idea["final_weighted_score"],
+                "stale": days >= 30 and ex["stage"] not in ("Shipped", "Killed"),
+            })
+        stage_order = {s: i for i, s in enumerate(EXECUTION_STAGES)}
+        pipeline.sort(key=lambda p: (stage_order.get(p["stage"], 9), -p["progress_pct"]))
+
         return {
             "summary": ledger.summary(),
             "review": ledger.review_needed(),
+            "pipeline": pipeline,
             "log": log,
             "events": list(reversed(ledger.events())),
             "source_types": INPUT_SOURCE_TYPES,

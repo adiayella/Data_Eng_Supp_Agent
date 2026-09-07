@@ -13,6 +13,28 @@
 </div>
 
 <div class="card">
+  <h2>Execution pipeline — Backed ideas in flight</h2>
+  {% if not pipeline %}
+    <p class="muted">No Backed ideas yet. Anything scoring ≥ 4.0 lands here at "In progress · 0%".</p>
+  {% else %}
+  <table>
+    <tr><th>Idea</th><th>Score</th><th>Stage</th><th>Progress</th><th>Last update</th><th></th></tr>
+    {% for p in pipeline %}
+    <tr{% if p.stale %} style="background:#fff7ed"{% endif %}>
+      <td>{{ p.text }}<br><span class="muted" style="font-size:12px">{{ p.id }}</span></td>
+      <td><strong>{{ p.score }}</strong><span class="muted">/5</span></td>
+      <td><span class="pill Backed">{{ p.stage }}</span></td>
+      <td style="min-width:120px">{{ p.progress_pct }}%
+        <div class="bar"><span style="width:{{ p.progress_pct }}%"></span></div></td>
+      <td class="muted">{{ p.days_since_update }}d ago{% if p.stale %}<br><span style="color:var(--parked)">stalled</span>{% endif %}</td>
+      <td><a href="/idea/{{ p.id }}">update →</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+<div class="card">
   <h2>Review needed — the only things worth a human look</h2>
   {% if not review.recurring_rejected and not review.stalled_execution and not review.parked_reviews_due %}
     <p class="muted">Nothing flagged. No recurring-rejected ideas, no stalled execution, no parked reviews due.</p>
