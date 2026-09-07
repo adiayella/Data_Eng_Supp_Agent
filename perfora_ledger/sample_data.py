@@ -58,6 +58,11 @@ SOURCES = [
     ("google_sheet_row",
      "Idea: prescription-strength fluoride gel sold direct to consumers. Source: "
      "founder brainstorm."),
+
+    ("voice_memo_transcript",
+     "Raising this again from the derma call - we should add chlorhexidine as an "
+     "antibacterial active in the mouthwash and make a clinical gum-health claim. "
+     "Colgate has it, we're leaving money on the table."),
 ]
 
 # Ideas that were 'rejected' long ago — seeded with a backdated timestamp so the
@@ -70,5 +75,13 @@ HISTORICAL_REJECTED = [
                   "conflicts with the Made Safe / OTC positioning and would require regulatory "
                   "approval and a separate manufacturing line. Not feasible on the current roadmap.",
         "final_weighted_score": 1.9,
+    },
+    {
+        "idea_text": "Add chlorhexidine as an antibacterial active in the mouthwash and make a clinical gum-health claim.",
+        "days_ago": 250,
+        "reason": "Rejected: chlorhexidine is a regulated antibacterial active and a clinical "
+                  "gum-health claim would require clinical substantiation and break the Made Safe "
+                  "'no harsh synthetics' positioning. Regulatory gate — not feasible.",
+        "final_weighted_score": 1.6,
     },
 ]

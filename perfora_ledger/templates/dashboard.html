@@ -1,149 +1,218 @@
 {% extends "_base.html" %}
 {% block body %}
 
-<div class="card">
-  <h2>Summary dashboard</h2>
-  {% set s = summary %}
-  <div class="grid">
-    <div class="stat"><div class="n">{{ s.total_ideas_processed }}</div><div class="l">Ideas processed</div></div>
-    <div class="stat"><div class="n" style="color:var(--backed)">{{ s.counts.Backed }}</div><div class="l">Backed · {{ s.percentages.Backed }}%</div></div>
-    <div class="stat"><div class="n" style="color:var(--parked)">{{ s.counts.Parked }}</div><div class="l">Parked · {{ s.percentages.Parked }}%</div></div>
-    <div class="stat"><div class="n" style="color:var(--rejected)">{{ s.counts.Rejected }}</div><div class="l">Rejected · {{ s.percentages.Rejected }}%</div></div>
+{% set s = summary %}
+
+<div class="tabbar">
+  <button class="tab active" data-tab="overview">Overview</button>
+  <button class="tab" data-tab="accepted">✅ Accepted <b>{{ s.counts.Backed }}</b></button>
+  <button class="tab" data-tab="pipeline">🚧 In pipeline <b>{{ pipeline|length }}</b></button>
+  <button class="tab" data-tab="parked">⏸️ Parked <b>{{ s.counts.Parked }}</b></button>
+  <button class="tab" data-tab="rejected">❌ Rejected <b>{{ s.counts.Rejected }}</b></button>
+  <button class="tab" data-tab="review">⚠️ Review needed
+    <b>{{ review.recurring_rejected|length + review.stalled_execution|length + review.parked_reviews_due|length }}</b></button>
+</div>
+
+<!-- ================= OVERVIEW ================= -->
+<section data-panel="overview">
+  <div class="card">
+    <h2>Where every idea stands</h2>
+    <div class="grid">
+      <div class="stat"><div class="n">{{ s.total_ideas_processed }}</div><div class="l">Processed</div></div>
+      <div class="stat clickable" data-goto="accepted"><div class="n" style="color:var(--backed)">{{ s.counts.Backed }}</div><div class="l">Accepted · {{ s.percentages.Backed }}%</div></div>
+      <div class="stat clickable" data-goto="parked"><div class="n" style="color:var(--parked)">{{ s.counts.Parked }}</div><div class="l">Parked · {{ s.percentages.Parked }}%</div></div>
+      <div class="stat clickable" data-goto="rejected"><div class="n" style="color:var(--rejected)">{{ s.counts.Rejected }}</div><div class="l">Rejected · {{ s.percentages.Rejected }}%</div></div>
+    </div>
+    <div class="split">
+      <div><div class="n" style="color:var(--accent)">{{ pipeline|length }}</div><div class="l">still executing</div></div>
+      <div><div class="n">{{ repeat_rejected_count }}</div><div class="l">rejected more than once</div></div>
+      <div><div class="n">{{ review.stalled_execution|length }}</div><div class="l">stalled (30+ days)</div></div>
+    </div>
   </div>
-</div>
 
-<div class="card">
-  <h2>Execution pipeline — Backed ideas in flight</h2>
-  {% if not pipeline %}
-    <p class="muted">No Backed ideas yet. Anything scoring ≥ 4.0 lands here at "In progress · 0%".</p>
-  {% else %}
-  <table>
-    <tr><th>Idea</th><th>Score</th><th>Stage</th><th>Progress</th><th>Last update</th><th></th></tr>
-    {% for p in pipeline %}
-    <tr{% if p.stale %} style="background:#fff7ed"{% endif %}>
-      <td>{{ p.text }}<br><span class="muted" style="font-size:12px">{{ p.id }}</span></td>
-      <td><strong>{{ p.score }}</strong><span class="muted">/5</span></td>
-      <td><span class="pill Backed">{{ p.stage }}</span></td>
-      <td style="min-width:120px">{{ p.progress_pct }}%
-        <div class="bar"><span style="width:{{ p.progress_pct }}%"></span></div></td>
-      <td class="muted">{{ p.days_since_update }}d ago{% if p.stale %}<br><span style="color:var(--parked)">stalled</span>{% endif %}</td>
-      <td><a href="/idea/{{ p.id }}">update →</a></td>
-    </tr>
+  {% set rn = review.recurring_rejected|length + review.stalled_execution|length + review.parked_reviews_due|length %}
+  <div class="card">
+    <h2>Needs a human look</h2>
+    {% if rn == 0 %}<p class="muted">Nothing flagged right now.</p>{% endif %}
+    {% for r in review.recurring_rejected %}
+      <div class="flag recur">↻ <strong>Recurring rejected</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}
+        <div class="muted">Previously rejected {{ r.recurrence_of.previously_rejected_on }}, re-evaluated → <span class="pill {{ r.decision }}">{{ r.decision }}</span></div></div>
     {% endfor %}
-  </table>
-  {% endif %}
-</div>
+    {% for r in review.stalled_execution %}
+      <div class="flag">⏳ <strong>Stalled</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}
+        <div class="muted">{{ r.flag }}</div></div>
+    {% endfor %}
+    {% for r in review.parked_reviews_due %}
+      <div class="flag">📅 <strong>Parked review due</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }} <span class="muted">({{ r.review_date }})</span></div>
+    {% endfor %}
+  </div>
 
-<div class="card">
-  <h2>Review needed — the only things worth a human look</h2>
-  {% if not review.recurring_rejected and not review.stalled_execution and not review.parked_reviews_due %}
-    <p class="muted">Nothing flagged. No recurring-rejected ideas, no stalled execution, no parked reviews due.</p>
-  {% endif %}
-  {% for r in review.recurring_rejected %}
-    <div class="flag recur">
-      <strong>Recurring rejected idea</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}<br>
-      <span class="muted">Previously rejected {{ r.recurrence_of.previously_rejected_on }} ({{ r.recurrence_of.days_ago }} days ago). Re-evaluated independently → now <span class="pill {{ r.decision }}">{{ r.decision }}</span>. See detail for old vs new reasoning.</span>
-    </div>
-  {% endfor %}
-  {% for r in review.stalled_execution %}
-    <div class="flag">
-      <strong>Stalled?</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}<br>
-      <span class="muted">{{ r.flag }} (stage: {{ r.stage }}, {{ r.progress_pct }}%)</span>
-    </div>
-  {% endfor %}
-  {% for r in review.parked_reviews_due %}
-    <div class="flag">
-      <strong>Parked review due</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}
-      <span class="muted">(review date {{ r.review_date }})</span>
-    </div>
-  {% endfor %}
-</div>
-
-<div class="card">
-  <h2>Feed new source material</h2>
-  <form method="post" action="/ingest">
-    <div class="row">
-      <div style="flex:0 0 220px">
+  <div class="card">
+    <h2>Feed new source material</h2>
+    <form method="post" action="/ingest">
+      <div style="max-width:240px;margin-bottom:10px">
         <label class="muted">Source type</label>
-        <select name="source_type">
-          {% for st in source_types %}<option value="{{ st }}">{{ st.replace('_',' ') }}</option>{% endfor %}
-        </select>
+        <select name="source_type">{% for st in source_types %}<option value="{{ st }}">{{ st.replace('_',' ') }}</option>{% endfor %}</select>
       </div>
-    </div>
-    <div style="margin:10px 0">
-      <label class="muted">Raw text (transcript, sheet row, review, voice memo, note)</label>
-      <textarea name="raw_text" placeholder="Paste raw source text. The agent extracts explicit and implicit ideas, scores each, decides, and logs everything."></textarea>
-    </div>
-    <button type="submit">Process &amp; decide</button>
-  </form>
-</div>
-
-<div class="card">
-  <h2>Decision log — every idea ever processed (permanent)</h2>
-  {% set c = summary.counts %}
-  <div id="tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
-    <button type="button" class="tab active" data-f="all">All ({{ summary.total_ideas_processed }})</button>
-    <button type="button" class="tab" data-f="Backed">Backed ({{ c.Backed }})</button>
-    <button type="button" class="tab" data-f="pipeline">In pipeline ({{ pipeline|length }})</button>
-    <button type="button" class="tab" data-f="Parked">Parked ({{ c.Parked }})</button>
-    <button type="button" class="tab" data-f="Rejected">Rejected ({{ c.Rejected }})</button>
+      <textarea name="raw_text" placeholder="Paste a transcript, sheet row, review, voice memo or note. The agent extracts ideas, scores each, decides, and logs everything."></textarea>
+      <div style="margin-top:10px"><button type="submit">Process &amp; decide</button></div>
+    </form>
   </div>
-  <table>
-    <tr><th>Idea</th><th>Kind</th><th>Score</th><th>Decision</th><th>Live status</th><th></th></tr>
-    {% for d in log %}
-    {% set inflight = d.decision == 'Backed' and d.live.execution and d.live.execution.stage not in ('Shipped','Killed') %}
-    <tr class="logrow" data-decision="{{ d.decision }}" data-pipeline="{{ 'yes' if inflight else 'no' }}">
-      <td>{{ d.idea_text }}<br><span class="muted" style="font-size:12px">{{ d.idea_id }} · {{ d.source_type.replace('_',' ') }} · {{ d.logged_at[:10] }}</span></td>
-      <td><span class="pill {{ d.kind }}">{{ d.kind }}</span></td>
-      <td><strong>{{ d.scoring.final_weighted_score }}</strong><span class="muted">/5</span>
-          {% if d.scoring.gate_triggered %}<br><span class="muted" style="font-size:11px">gate capped</span>{% endif %}</td>
-      <td><span class="pill {{ d.decision }}">{{ d.decision }}</span>
-          {% if d.scoring.review_date %}<br><span class="muted" style="font-size:11px">review {{ d.scoring.review_date }}</span>{% endif %}</td>
-      <td>
-        {% if d.live.execution %}
-          {{ d.live.execution.stage }} · {{ d.live.execution.progress_pct }}%
-          <div class="bar"><span style="width:{{ d.live.execution.progress_pct }}%"></span></div>
-        {% elif d.live.reinforcements %}
-          <span class="muted">{{ d.live.reinforcements|length }} reinforcement(s)</span>
-        {% else %}<span class="muted">—</span>{% endif %}
-      </td>
-      <td><a href="/idea/{{ d.idea_id }}">detail →</a></td>
-    </tr>
-    {% else %}
-    <tr><td colspan="6" class="muted">No ideas processed yet. Feed source material above or run <code>python -m perfora_ledger.cli demo</code>.</td></tr>
+</section>
+
+<!-- ================= ACCEPTED ================= -->
+<section data-panel="accepted" hidden>
+  <div class="card">
+    <h2>✅ Accepted ideas &amp; how far they've executed</h2>
+    {% if not accepted %}<p class="muted">Nothing accepted yet. Score ≥ 4.0 lands here.</p>{% else %}
+    <table>
+      <tr><th>Idea</th><th>Score</th><th>Stage</th><th>Progress</th><th>Last update</th><th></th></tr>
+      {% for r in accepted %}
+      <tr{% if r.stale %} class="warn"{% endif %}>
+        <td>{{ r.text }}<br><span class="muted sm">{{ r.id }}</span></td>
+        <td><strong>{{ r.score }}</strong><span class="muted">/5</span></td>
+        <td><span class="pill Backed">{{ r.stage }}</span></td>
+        <td class="pcell">{{ r.progress_pct }}%<div class="bar"><span style="width:{{ r.progress_pct }}%"></span></div></td>
+        <td class="muted sm">{{ r.days_since_update }}d ago{% if r.stale %}<br><span style="color:var(--parked)">stalled</span>{% endif %}</td>
+        <td><a href="/idea/{{ r.id }}">open →</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ================= PIPELINE ================= -->
+<section data-panel="pipeline" hidden>
+  <div class="card">
+    <h2>🚧 In the pipeline — accepted and still being executed</h2>
+    <p class="muted">Excludes Shipped and Killed. Amber = no update in 30+ days.</p>
+    {% if not pipeline %}<p class="muted">Nothing in flight.</p>{% else %}
+    <table>
+      <tr><th>Idea</th><th>Stage</th><th>Progress</th><th>Last update</th><th></th></tr>
+      {% for r in pipeline %}
+      <tr{% if r.stale %} class="warn"{% endif %}>
+        <td>{{ r.text }}<br><span class="muted sm">{{ r.id }}</span></td>
+        <td><span class="pill Backed">{{ r.stage }}</span></td>
+        <td class="pcell">{{ r.progress_pct }}%<div class="bar"><span style="width:{{ r.progress_pct }}%"></span></div></td>
+        <td class="muted sm">{{ r.days_since_update }}d ago{% if r.stale %} · <span style="color:var(--parked)">stalled</span>{% endif %}</td>
+        <td><a href="/idea/{{ r.id }}">update →</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ================= PARKED ================= -->
+<section data-panel="parked" hidden>
+  <div class="card">
+    <h2>⏸️ Parked ideas &amp; when they come back</h2>
+    <p class="muted">Sorted by soonest review. The agent re-evaluates on the review date automatically.</p>
+    {% if not parked %}<p class="muted">Nothing parked.</p>{% else %}
+    <table>
+      <tr><th>Idea</th><th>Score</th><th>Review date</th><th>Countdown</th><th></th></tr>
+      {% for r in parked %}
+      <tr{% if r.overdue %} class="warn"{% endif %}>
+        <td>{{ r.text }}<br><span class="muted sm">{{ r.id }}</span></td>
+        <td><strong>{{ r.score }}</strong><span class="muted">/5</span></td>
+        <td>{{ r.review_date or '—' }}</td>
+        <td class="muted sm">
+          {% if r.days_until_review is none %}—
+          {% elif r.overdue %}<span style="color:var(--rejected)">due now ({{ -r.days_until_review }}d over)</span>
+          {% else %}in {{ r.days_until_review }} days{% endif %}</td>
+        <td><a href="/idea/{{ r.id }}">open →</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ================= REJECTED ================= -->
+<section data-panel="rejected" hidden>
+  <div class="card">
+    <h2>❌ Rejected ideas</h2>
+    <p class="muted">Ideas rejected more than once are shown first with a repeat badge — that's the "keeps getting raised and keeps failing" pattern.</p>
+    {% if not rejected %}<p class="muted">Nothing rejected.</p>{% else %}
+    <table>
+      <tr><th>Idea</th><th>Score</th><th>Rejected</th><th>Why</th><th></th></tr>
+      {% for r in rejected %}
+      <tr{% if r.repeat %} class="warn"{% endif %}>
+        <td>{{ r.text }}<br>
+          <span class="muted sm">{{ r.id }}</span>
+          {% if r.repeat %}<span class="pill Rejected">rejected ×{{ r.times_rejected }}</span>{% endif %}
+          {% if r.gate %}<span class="pill Parked">reg. gate</span>{% endif %}</td>
+        <td><strong>{{ r.score }}</strong><span class="muted">/5</span></td>
+        <td class="muted sm">{{ r.logged_at[:10] }}{% if r.repeat %}<br>first: {{ r.first_rejected_on }}{% endif %}</td>
+        <td class="muted sm">{{ r.reason[:180] }}{% if r.reason|length > 180 %}…{% endif %}</td>
+        <td><a href="/idea/{{ r.id }}">open →</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ================= REVIEW ================= -->
+<section data-panel="review" hidden>
+  <div class="card">
+    <h2>⚠️ Review needed</h2>
+    <h3 class="sub">Recurring rejected — same idea, rejected before</h3>
+    {% if not review.recurring_rejected %}<p class="muted">None.</p>{% endif %}
+    {% for r in review.recurring_rejected %}
+      <div class="flag recur"><a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}
+        <div class="muted">Previously rejected {{ r.recurrence_of.previously_rejected_on }} ({{ r.recurrence_of.days_ago }}d ago) →
+          re-evaluated independently → <span class="pill {{ r.decision }}">{{ r.decision }}</span>. Open for old vs new reasoning.</div></div>
     {% endfor %}
-  </table>
-  <p id="emptymsg" class="muted" hidden>No ideas in this view.</p>
-</div>
+
+    <h3 class="sub">Stalled execution — no movement in 30+ days</h3>
+    {% if not review.stalled_execution %}<p class="muted">None.</p>{% endif %}
+    {% for r in review.stalled_execution %}
+      <div class="flag"><a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}
+        <div class="muted">{{ r.flag }} (stage {{ r.stage }}, {{ r.progress_pct }}%)</div></div>
+    {% endfor %}
+
+    <h3 class="sub">Parked reviews now due</h3>
+    {% if not review.parked_reviews_due %}<p class="muted">None.</p>{% endif %}
+    {% for r in review.parked_reviews_due %}
+      <div class="flag"><a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }} <span class="muted">(review {{ r.review_date }})</span></div>
+    {% endfor %}
+  </div>
+</section>
 
 <style>
-  .tab{background:var(--bg);color:var(--muted);border:1px solid var(--line);
-       padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;cursor:pointer}
-  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tabbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+  .tab{background:#fff;border:1px solid var(--line);color:var(--muted);
+       padding:9px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
+  .tab b{font-weight:700;color:var(--ink);margin-left:2px}
+  .tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tab.active b{color:#fff}
+  .split{display:flex;gap:26px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .split .n{font-size:20px;font-weight:700}
+  .split .l{font-size:12px;color:var(--muted)}
+  .stat.clickable{cursor:pointer}
+  .stat.clickable:hover{border-color:var(--accent)}
+  tr.warn>td{background:#fff7ed}
+  .sm{font-size:12px}
+  .pcell{min-width:110px}
+  h3.sub{font-size:13px;margin:18px 0 8px;color:var(--ink)}
 </style>
 <script>
 (function(){
-  var tabs=document.querySelectorAll('#tabs .tab'),
-      rows=document.querySelectorAll('tr.logrow'),
-      empty=document.getElementById('emptymsg');
-  function apply(f){
-    var shown=0;
-    rows.forEach(function(r){
-      var ok = f==='all' ? true
-             : f==='pipeline' ? r.dataset.pipeline==='yes'
-             : r.dataset.decision===f;
-      r.hidden=!ok; if(ok) shown++;
-    });
-    empty.hidden = shown>0;
+  var tabs=document.querySelectorAll('.tab'),
+      panels=document.querySelectorAll('[data-panel]');
+  function show(name){
+    tabs.forEach(function(t){t.classList.toggle('active',t.dataset.tab===name)});
+    panels.forEach(function(p){p.hidden = p.dataset.panel!==name});
+    try{history.replaceState(null,'','#'+name)}catch(e){}
   }
-  tabs.forEach(function(t){
-    t.addEventListener('click',function(){
-      tabs.forEach(function(x){x.classList.remove('active')});
-      t.classList.add('active');
-      apply(t.dataset.f);
-    });
+  tabs.forEach(function(t){t.addEventListener('click',function(){show(t.dataset.tab)})});
+  document.querySelectorAll('[data-goto]').forEach(function(el){
+    el.addEventListener('click',function(){show(el.dataset.goto)});
   });
+  var start=(location.hash||'#overview').slice(1);
+  if([].some.call(tabs,function(t){return t.dataset.tab===start})) show(start);
 })();
 </script>
-
 {% endblock %}

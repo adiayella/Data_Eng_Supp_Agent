@@ -34,11 +34,29 @@ def _get_client():
 
 
 def complete(system: str, user: str) -> str:
-    """Return raw text from the model."""
+    """Return raw text from the model, retrying briefly on rate-limit (429)."""
+    import time
+
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    resp = _get_client().invoke([SystemMessage(content=system), HumanMessage(content=user)])
-    return resp.content if isinstance(resp.content, str) else str(resp.content)
+    msgs = [SystemMessage(content=system), HumanMessage(content=user)]
+    last = None
+    for attempt in range(4):
+        try:
+            resp = _get_client().invoke(msgs)
+            return resp.content if isinstance(resp.content, str) else str(resp.content)
+        except Exception as e:  # noqa: BLE001
+            last = e
+            if _is_rate_limit(e) and attempt < 3:
+                time.sleep(8 * (attempt + 1))
+                continue
+            raise
+    raise last  # pragma: no cover
+
+
+def _is_rate_limit(e: Exception) -> bool:
+    s = str(e).lower()
+    return "429" in s or "resourceexhausted" in s or "rate limit" in s or "quota" in s
 
 
 def complete_json(system: str, user: str):
