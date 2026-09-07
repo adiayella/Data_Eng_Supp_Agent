@@ -2,15 +2,9 @@
 .envrc
 __pycache__/
 *.py[cod]
-*.pyc
 .DS_Store
-.claude/
 .venv
 venv/
 env/
-*.egg-info/
-dist/
-build/
-.ruff_cache/
-.mypy_cache/
-.pytest_cache/
+perfora_ledger/data/ledger.jsonl
+.claude/

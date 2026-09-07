@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Perfora Idea Lifecycle Ledger{% endblock %}</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#5b6673; --line:#e3e7ec;
+    --backed:#1a7f4b; --parked:#b26a00; --rejected:#b3261e; --accent:#2f5bd7;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  header { background:var(--ink); color:#fff; padding:18px 28px; }
+  header h1 { margin:0; font-size:17px; font-weight:650; letter-spacing:.2px; }
+  header p { margin:4px 0 0; color:#aeb8c4; font-size:12.5px; }
+  main { max-width:1080px; margin:0 auto; padding:26px 28px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px;
+          padding:18px 20px; margin-bottom:18px; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted);
+       margin:0 0 14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .stat .n { font-size:24px; font-weight:700; }
+  .stat .l { font-size:12px; color:var(--muted); }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px;
+          font-weight:650; text-transform:uppercase; letter-spacing:.4px; }
+  .pill.Backed{ background:#e3f4ea; color:var(--backed); }
+  .pill.Parked{ background:#fbeed9; color:var(--parked); }
+  .pill.Rejected{ background:#fbe4e2; color:var(--rejected); }
+  .pill.implicit{ background:#eee9fb; color:#5b3fb3; }
+  .pill.explicit{ background:#e7edf9; color:#2f5bd7; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
+  .bar { height:6px; background:var(--line); border-radius:4px; overflow:hidden; }
+  .bar > span { display:block; height:100%; background:var(--accent); }
+  .muted { color:var(--muted); }
+  .flag { background:#fff7ed; border:1px solid #f0d6b5; border-radius:8px; padding:10px 12px;
+          margin-bottom:8px; font-size:13px; }
+  .flag.recur { background:#fdf0ef; border-color:#eecdc9; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; font-weight:600; }
+  input,select,textarea { font:inherit; padding:8px 10px; border:1px solid var(--line);
+          border-radius:7px; width:100%; background:#fff; }
+  textarea { min-height:96px; resize:vertical; }
+  button { font:inherit; font-weight:650; padding:9px 16px; border:0; border-radius:7px;
+           background:var(--accent); color:#fff; cursor:pointer; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > div { flex:1; min-width:160px; }
+  code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:12.5px; }
+  .contrib td { border:0; padding:3px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Perfora Idea Lifecycle Ledger</h1>
+  <p>Autonomous idea triage — the agent decides Backed / Parked / Rejected at the moment an idea arrives. This log is for a human to understand what happened, not to approve it.</p>
+</header>
+<main>{% block body %}{% endblock %}</main>
+</body>
+</html>

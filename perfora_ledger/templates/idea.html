@@ -1,0 +1,106 @@
+{% extends "_base.html" %}
+{% block body %}
+<p><a href="/">← back to ledger</a></p>
+
+<div class="card">
+  <h2>{{ decision.idea_id }} · permanent record</h2>
+  <p style="font-size:16px"><strong>{{ decision.idea_text }}</strong></p>
+  <p>
+    <span class="pill {{ decision.kind }}">{{ decision.kind }}</span>
+    <span class="pill {{ decision.decision }}">{{ decision.decision }}</span>
+    <span class="muted">final weighted score <strong>{{ decision.scoring.final_weighted_score }}</strong> / 5
+    {% if decision.scoring.raw_weighted_score != decision.scoring.final_weighted_score %}
+      (raw {{ decision.scoring.raw_weighted_score }}){% endif %}</span>
+  </p>
+  <p class="muted" style="font-size:12.5px">
+    {{ decision.source_type.replace('_',' ') }} · logged {{ decision.logged_at[:19].replace('T',' ') }} UTC ·
+    {{ decision.kind_note }}
+    {% if decision.evidence %}<br>Evidence: “{{ decision.evidence }}”{% endif %}
+  </p>
+  <p style="background:var(--bg);padding:12px 14px;border-radius:8px">{{ decision.decision_reasoning }}</p>
+  <p class="muted" style="font-size:12px">{{ decision.autonomy_note }}<br>Threshold applied: {{ decision.scoring.decision_threshold_applied }}</p>
+</div>
+
+<div class="card">
+  <h2>Scoring breakdown — audit the math</h2>
+  <table>
+    <tr><th>Criterion</th><th>Score</th><th>Weight</th><th>Contribution</th><th>% of total</th><th>Reasoning</th></tr>
+    {% for k, c in decision.scoring.criterion_scores.items() %}
+    <tr>
+      <td>{{ c.criterion }}{% if c.gate_triggered is defined and c.gate_triggered %}<br><span class="pill Rejected">gate triggered</span>{% endif %}</td>
+      <td><strong>{{ c.score }}</strong></td>
+      <td>{{ c.weight }}</td>
+      <td>{{ c.contribution }}</td>
+      <td>{{ c.contribution_pct }}%</td>
+      <td class="muted">{{ c.reasoning }}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td><strong>Final weighted score</strong></td>
+      <td colspan="5"><strong>{{ decision.scoring.final_weighted_score }} / 5</strong>
+        {% if decision.scoring.gate_note %}<br><span class="muted">{{ decision.scoring.gate_note }}</span>{% endif %}</td>
+    </tr>
+  </table>
+</div>
+
+{% if decision.recurrence_evaluation %}
+<div class="card">
+  <h2>Recurring rejected idea — old vs new</h2>
+  <p>{{ decision.recurrence_evaluation.log_line }}</p>
+  <div class="row">
+    <div><strong>Previous</strong> ({{ decision.recurrence_evaluation.previous.rejected_on }})<br>
+      <span class="muted">{{ decision.recurrence_evaluation.previous.reason }}</span></div>
+    <div><strong>New</strong> ({{ decision.recurrence_evaluation.new.decided_on }}) —
+      <span class="pill {{ decision.recurrence_evaluation.new.decision }}">{{ decision.recurrence_evaluation.new.decision }}</span><br>
+      <span class="muted">{{ decision.recurrence_evaluation.new.reason }}</span></div>
+  </div>
+  <p class="muted" style="font-size:12px">Changed its mind: <strong>{{ 'yes' if decision.recurrence_evaluation.changed_mind else 'no' }}</strong></p>
+</div>
+{% endif %}
+
+{% if live and live.reinforcements %}
+<div class="card">
+  <h2>Reinforcements ({{ live.reinforcements|length }})</h2>
+  <p class="muted">Later mentions the agent matched to this idea instead of creating a duplicate.</p>
+  <table>
+    <tr><th>Mention</th><th>Source</th><th>Similarity</th><th>When</th></tr>
+    {% for r in live.reinforcements %}
+    <tr><td>{{ r.text }}</td><td>{{ r.source_type }}</td><td>{{ r.similarity }}</td><td>{{ r.at[:10] }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if decision.decision == 'Backed' and live %}
+<div class="card">
+  <h2>Execution status</h2>
+  {% set ex = live.execution %}
+  <p><strong>{{ ex.stage }}</strong> · {{ ex.progress_pct }}%
+     <span class="muted">— updated {{ ex.updated_at[:10] }}</span></p>
+  <div class="bar"><span style="width:{{ ex.progress_pct }}%"></span></div>
+  <table style="margin-top:12px">
+    <tr><th>Stage</th><th>%</th><th>When</th><th>Note</th></tr>
+    {% for h in live.status_history %}
+    <tr><td>{{ h.stage }}</td><td>{{ h.progress_pct }}</td><td>{{ h.at[:10] }}</td><td class="muted">{{ h.note }}</td></tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="/status" style="margin-top:14px">
+    <input type="hidden" name="idea_id" value="{{ decision.idea_id }}">
+    <div class="row">
+      <div><label class="muted">Stage</label>
+        <select name="stage">{% for s in stages %}<option>{{ s }}</option>{% endfor %}</select></div>
+      <div><label class="muted">Progress %</label><input name="progress_pct" type="number" min="0" max="100" value="{{ ex.progress_pct }}"></div>
+      <div style="flex:2"><label class="muted">Note</label><input name="note" placeholder="what changed"></div>
+      <div style="flex:0 0 auto"><button type="submit">Log status</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Raw ledger event</h2>
+  <details><summary>show JSON</summary>
+    <pre style="overflow:auto;font-size:12px">{{ decision | tojson(indent=2) }}</pre>
+  </details>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "_base.html" %}
+{% block body %}
+<p><a href="/">← back to ledger</a></p>
+<div class="card">
+  <h2>Processed {{ results|length }} idea(s)</h2>
+  {% for r in results %}
+    <div class="flag" style="background:#fff;border-color:var(--line)">
+      {% if r.outcome == 'reinforcement' %}
+        <p><span class="pill explicit">reinforcement</span> <strong>{{ r.idea_text }}</strong></p>
+        <p class="muted">{{ r.message }} Existing decision: <span class="pill {{ r.existing_decision }}">{{ r.existing_decision }}</span>
+          {% if r.existing_execution_status %} · {{ r.existing_execution_status.stage }} {{ r.existing_execution_status.progress_pct }}%{% endif %}
+          {% if r.review_date %} · review {{ r.review_date }}{% endif %}</p>
+        <a href="/idea/{{ r.reinforces }}">see {{ r.reinforces }} →</a>
+      {% else %}
+        <p><span class="pill {{ r.kind }}">{{ r.kind }}</span>
+           <span class="pill {{ r.decision }}">{{ r.decision }}</span>
+           <strong>{{ r.idea_text }}</strong> — {{ r.final_weighted_score }}/5</p>
+        {% if r.recurrence_evaluation %}<p class="muted">{{ r.recurrence_evaluation.log_line }}</p>{% endif %}
+        <p class="muted">{{ r.decision_reasoning }}</p>
+        <a href="/idea/{{ r.idea_id }}">full breakdown →</a>
+      {% endif %}
+    </div>
+  {% else %}
+    <p class="muted">No ideas were found in that text.</p>
+  {% endfor %}
+</div>
+{% endblock %}

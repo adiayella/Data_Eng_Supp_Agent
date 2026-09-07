@@ -1,0 +1,87 @@
+{% extends "_base.html" %}
+{% block body %}
+
+<div class="card">
+  <h2>Summary dashboard</h2>
+  {% set s = summary %}
+  <div class="grid">
+    <div class="stat"><div class="n">{{ s.total_ideas_processed }}</div><div class="l">Ideas processed</div></div>
+    <div class="stat"><div class="n" style="color:var(--backed)">{{ s.counts.Backed }}</div><div class="l">Backed · {{ s.percentages.Backed }}%</div></div>
+    <div class="stat"><div class="n" style="color:var(--parked)">{{ s.counts.Parked }}</div><div class="l">Parked · {{ s.percentages.Parked }}%</div></div>
+    <div class="stat"><div class="n" style="color:var(--rejected)">{{ s.counts.Rejected }}</div><div class="l">Rejected · {{ s.percentages.Rejected }}%</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Review needed — the only things worth a human look</h2>
+  {% if not review.recurring_rejected and not review.stalled_execution and not review.parked_reviews_due %}
+    <p class="muted">Nothing flagged. No recurring-rejected ideas, no stalled execution, no parked reviews due.</p>
+  {% endif %}
+  {% for r in review.recurring_rejected %}
+    <div class="flag recur">
+      <strong>Recurring rejected idea</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}<br>
+      <span class="muted">Previously rejected {{ r.recurrence_of.previously_rejected_on }} ({{ r.recurrence_of.days_ago }} days ago). Re-evaluated independently → now <span class="pill {{ r.decision }}">{{ r.decision }}</span>. See detail for old vs new reasoning.</span>
+    </div>
+  {% endfor %}
+  {% for r in review.stalled_execution %}
+    <div class="flag">
+      <strong>Stalled?</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}<br>
+      <span class="muted">{{ r.flag }} (stage: {{ r.stage }}, {{ r.progress_pct }}%)</span>
+    </div>
+  {% endfor %}
+  {% for r in review.parked_reviews_due %}
+    <div class="flag">
+      <strong>Parked review due</strong> — <a href="/idea/{{ r.id }}">{{ r.id }}</a>: {{ r.text }}
+      <span class="muted">(review date {{ r.review_date }})</span>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>Feed new source material</h2>
+  <form method="post" action="/ingest">
+    <div class="row">
+      <div style="flex:0 0 220px">
+        <label class="muted">Source type</label>
+        <select name="source_type">
+          {% for st in source_types %}<option value="{{ st }}">{{ st.replace('_',' ') }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div style="margin:10px 0">
+      <label class="muted">Raw text (transcript, sheet row, review, voice memo, note)</label>
+      <textarea name="raw_text" placeholder="Paste raw source text. The agent extracts explicit and implicit ideas, scores each, decides, and logs everything."></textarea>
+    </div>
+    <button type="submit">Process &amp; decide</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Decision log — every idea ever processed (permanent)</h2>
+  <table>
+    <tr><th>Idea</th><th>Kind</th><th>Score</th><th>Decision</th><th>Live status</th><th></th></tr>
+    {% for d in log %}
+    <tr>
+      <td>{{ d.idea_text }}<br><span class="muted" style="font-size:12px">{{ d.idea_id }} · {{ d.source_type.replace('_',' ') }} · {{ d.logged_at[:10] }}</span></td>
+      <td><span class="pill {{ d.kind }}">{{ d.kind }}</span></td>
+      <td><strong>{{ d.scoring.final_weighted_score }}</strong><span class="muted">/5</span>
+          {% if d.scoring.gate_triggered %}<br><span class="muted" style="font-size:11px">gate capped</span>{% endif %}</td>
+      <td><span class="pill {{ d.decision }}">{{ d.decision }}</span>
+          {% if d.scoring.review_date %}<br><span class="muted" style="font-size:11px">review {{ d.scoring.review_date }}</span>{% endif %}</td>
+      <td>
+        {% if d.live.execution %}
+          {{ d.live.execution.stage }} · {{ d.live.execution.progress_pct }}%
+          <div class="bar"><span style="width:{{ d.live.execution.progress_pct }}%"></span></div>
+        {% elif d.live.reinforcements %}
+          <span class="muted">{{ d.live.reinforcements|length }} reinforcement(s)</span>
+        {% else %}<span class="muted">—</span>{% endif %}
+      </td>
+      <td><a href="/idea/{{ d.idea_id }}">detail →</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">No ideas processed yet. Feed source material above or run <code>python -m perfora_ledger.cli demo</code>.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% endblock %}
