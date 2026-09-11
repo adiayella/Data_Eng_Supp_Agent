@@ -7,4 +7,6 @@ __pycache__/
 venv/
 env/
 perfora_ledger/data/ledger.jsonl
+outreach_agent/data/runs.json
+outreach_agent/data/runs.json.tmp
 .claude/
