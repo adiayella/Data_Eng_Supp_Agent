@@ -57,6 +57,10 @@ class CreatorAnalysis(BaseModel):
     question: str | None = Field(None, description="The creator's question about the campaign, if any")
     question_answerable_from_brief: bool = Field(False, description="True only if the campaign facts given fully answer it")
     conditions: list[str] = Field(default_factory=list, description="Conditions the creator attaches to a yes")
+    claims_exception: bool = Field(False, description="True if the creator argues they are a special case / exception "
+                                                      "/ worth more than the budget (audience, reputation, other offers, "
+                                                      "'your manager will agree', etc.)")
+    exception_reason: str | None = Field(None, description="The creator's own words for why they are an exception")
     confidence: float = Field(ge=0, le=1)
     ambiguity: str | None = Field(None, description="What is unclear, if anything")
     recommended_next_action: NextAction

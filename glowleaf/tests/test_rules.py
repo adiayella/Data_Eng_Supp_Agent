@@ -152,3 +152,55 @@ def test_closed_invitation_is_not_reopened():
 
 def test_pending_manager_holds_other_messages():
     assert R.decide(st(status=R.PENDING_MANAGER), ca("NEGOTIATION", fee=12000)).action == "HOLD"
+
+
+# ---- "I'm a special case" at the end of the negotiation ---------------------------------------------------------
+COUNTERED_STATE = dict(status=R.COUNTERED, current_offer=14000, max_counter_sent=True)
+
+
+def test_exception_claim_before_max_offer_just_negotiates():
+    d = R.decide(st(), ca("NEGOTIATION", fee=16000, exception="I'm special, your manager will accept"))
+    assert d.action == "COUNTER_MAX" and d.offer == 14000
+
+
+def test_exception_claim_after_max_offer_without_figure_goes_to_manager():
+    d = R.decide(st(**COUNTERED_STATE), ca("NEGOTIATION", exception="I'm an exception, my audience is huge"))
+    assert d.action == "ESCALATE" and d.status == R.PENDING_MANAGER
+    assert d.escalation["kind"] == "EXCEPTION_REQUEST" and d.escalation["over_max"]
+    assert "huge" in d.escalation["creator_request"] and "accept or reject" in d.escalation["reason"]
+    assert d.offer is None and d.email == "holding"
+
+
+def test_exception_claim_after_max_offer_even_if_read_as_unclear():
+    d = R.decide(st(**COUNTERED_STATE, clarification_sent=True),
+                 ca("OTHER_OR_UNCLEAR", confidence=0.5, exception="I'm a special case"))
+    assert d.action == "ESCALATE"  # not "treated as a no"
+
+
+def test_exception_claim_with_figure_after_max_offer():
+    d = R.decide(st(**COUNTERED_STATE), ca("NEGOTIATION", fee=16000, exception="worth it"))
+    assert d.action == "ESCALATE" and d.escalation["kind"] == "EXCEPTION_REQUEST" and d.escalation["requested_fee"] == 16000
+
+
+def test_more_without_figure_after_max_offer_goes_to_manager():
+    assert R.decide(st(**COUNTERED_STATE), ca("NEGOTIATION")).action == "ESCALATE"
+
+
+def test_accepting_the_max_still_confirms_despite_exception_talk():
+    d = R.decide(st(**COUNTERED_STATE), ca("ACCEPTANCE", exception="I'm usually pricier"))
+    assert d.action == "CONFIRM" and d.offer == 14000
+
+
+def test_exception_after_manager_already_decided_is_a_polite_no():
+    d = R.decide(st(**COUNTERED_STATE, budget_escalated=True), ca("NEGOTIATION", exception="still special"))
+    assert d.action == "DECLINE"
+
+
+def test_manager_on_exception_without_figure():
+    esc = {"kind": "EXCEPTION_REQUEST", "requested_fee": None, "over_max": True}
+    s = st(status=R.PENDING_MANAGER, current_offer=14000, max_counter_sent=True, budget_escalated=True)
+    assert R.decide_after_manager(s, esc, ma("APPROVED"), None).action == "ASK_MANAGER_CLARIFY"
+    d = R.decide_after_manager(s, esc, ma("APPROVED", fee=16000), None)
+    assert d.action == "PROPOSE_FEE" and d.offer == 16000 and "Manager-level acceptance" in d.manager_note
+    d = R.decide_after_manager(s, esc, ma("REJECTED"), None)
+    assert d.status == R.DECLINED and d.manager_note.startswith("Manager-level rejection")

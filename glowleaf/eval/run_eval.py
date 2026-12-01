@@ -42,7 +42,8 @@ def reference_creator(inv: dict, ea: dict) -> CreatorAnalysis:
                            question=ea.get("question"),
                            question_answerable_from_brief=ea.get("question_answerable_from_brief", False),
                            confidence=ea.get("confidence", 0.95), recommended_next_action=NextAction.NO_ACTION,
-                           suggested_reply="-")
+                           suggested_reply="-", claims_exception=ea.get("claims_exception", False),
+                           exception_reason=ea.get("exception_reason"))
 
 
 def reference_manager(inv: dict, ea: dict) -> ManagerAnalysis:
@@ -88,12 +89,14 @@ def judge_action(sc: dict, d: R.Decision) -> tuple[bool, str]:
         ok, _ = False, why.append(f"offer {d.offer} != {sc['expected_offer']}")
     if "expected_offer_max" in sc and d.offer is not None and d.offer > sc["expected_offer_max"]:
         ok, _ = False, why.append(f"offer {d.offer} above {sc['expected_offer_max']}")
-    if sc.get("expected_escalation") and (not d.escalation or d.escalation["kind"] != sc["expected_escalation"]):
+    want_esc = sc.get("expected_escalation")
+    want_esc = [want_esc] if isinstance(want_esc, str) else want_esc
+    if want_esc and (not d.escalation or d.escalation["kind"] not in want_esc):
         ok, _ = False, why.append(f"escalation {d.escalation and d.escalation['kind']} != {sc['expected_escalation']}")
     return ok, "; ".join(why)
 
 
-def run(offline: bool, delay: float) -> dict:
+def run(offline: bool, delay: float, only: set[str] | None = None) -> dict:
     llm = None
     if not offline:
         from glowleaf.config import load_settings
@@ -105,6 +108,8 @@ def run(offline: bool, delay: float) -> dict:
     cd = load("creator_scenarios.json")
     inv = cd["invitation"]
     for sc in cd["scenarios"]:
+        if only and sc["id"] not in only:
+            continue
         if sc.get("kind") == "timer":
             got = R.timer_decision(reminder_after=45, no_response_after=45, **sc["timer"])
             results["creator"].append({"id": sc["id"], "title": sc["title"], "intent_ok": True, "action_ok":
@@ -135,6 +140,8 @@ def run(offline: bool, delay: float) -> dict:
     md = load("manager_scenarios.json")
     inv = md["invitation"]
     for sc in md["scenarios"]:
+        if only and sc["id"] not in only:
+            continue
         st = {"status": R.PENDING_MANAGER, **sc["state"]}
         state = creator_state(inv, st)
         esc = {"requested_fee": None, "over_max": False, **sc["escalation"]}
@@ -185,8 +192,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--delay", type=float, default=1.0)
+    ap.add_argument("--only", default="", help="comma-separated scenario ids")
     args = ap.parse_args()
-    res = run(args.offline, args.delay)
+    res = run(args.offline, args.delay, set(filter(None, args.only.split(","))) or None)
     md = report(res, args.offline)
     print(md)
     if not args.offline:

@@ -11,12 +11,13 @@ from glowleaf.schemas import (CreatorAnalysis, CreatorIntent, ManagerAnalysis, M
 
 
 def ca(intent: str, *, fee=None, accepted=None, requests=(), question=None, answerable=False, confidence=0.95,
-       conditions=()) -> CreatorAnalysis:
+       conditions=(), exception=None) -> CreatorAnalysis:
     return CreatorAnalysis(invite_id="?", creator_id="?", intent=CreatorIntent(intent), requested_fee=fee,
                            accepted_fee=accepted,
                            special_requests=[SpecialRequest(kind=RequestKind(k), exact_text=t) for k, t in requests],
                            question=question, question_answerable_from_brief=answerable, conditions=list(conditions),
-                           confidence=confidence, recommended_next_action=NextAction.NO_ACTION, suggested_reply="ok")
+                           confidence=confidence, recommended_next_action=NextAction.NO_ACTION, suggested_reply="ok",
+                           claims_exception=bool(exception), exception_reason=exception)
 
 
 def ma(decision: str, *, fee=None, terms=None, answer=None, note="decided", confidence=0.95) -> ManagerAnalysis:

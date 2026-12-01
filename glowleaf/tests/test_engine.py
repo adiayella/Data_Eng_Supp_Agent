@@ -258,3 +258,25 @@ def test_draft_mode_holds_timers_and_release(env):
     assert eng.release_drafts() == 1
     eng.dispatch()
     assert mail.outbox[-1]["mode"] == "live" and inv(eng, "INV-001")["current_status"] == R.INVITED
+
+
+def test_special_case_after_max_offer_goes_to_manager(env):
+    eng, mail, llm, clock = env
+    llm.creator.update({"A16": ca("NEGOTIATION", fee=16000, exception="I'm special"),
+                        "SPECIAL": ca("NEGOTIATION", exception="I'm a special case, your manager will accept it"),
+                        "YES": ca("ACCEPTANCE")})
+    llm.manager["GO16"] = ma("APPROVED", fee=16000, note="approved as an exception")
+    eng.upload("v.xlsx", workbook(CREATORS[:1], invites(1)))
+    creator_reply(eng, mail, clock, "INV-001", "A16 I want 16000, I'm special")
+    assert inv(eng, "INV-001")["current_status"] == R.COUNTERED  # negotiation first: one max counteroffer
+    creator_reply(eng, mail, clock, "INV-001", "SPECIAL I am a special case, your manager will accept it")
+    i = inv(eng, "INV-001")
+    assert i["current_status"] == R.PENDING_MANAGER
+    esc = [m for m in mail.outbox if m["subject"] == "ESCALATION [INV-001]"]
+    assert len(esc) == 1 and "special case" in esc[0]["body"] and "accept or reject" in esc[0]["body"]
+    assert eng.db.val("SELECT kind FROM escalations WHERE invitation_pk=%s", (i["id"],)) == "EXCEPTION_REQUEST"
+    manager_reply(eng, mail, clock, "INV-001", "GO16 approve 16000")
+    assert inv(eng, "INV-001")["current_offer"] == 16000
+    creator_reply(eng, mail, clock, "INV-001", "YES")
+    i = inv(eng, "INV-001")
+    assert i["current_status"] == R.CONFIRMED and i["agreed_fee"] == 16000 and "Manager-level acceptance" in i["manager_note"]

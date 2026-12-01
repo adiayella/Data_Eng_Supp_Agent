@@ -101,7 +101,28 @@ def _unclear(state: InviteState, why: str) -> Decision:
                     reason=f"{why}; a clarification was already requested once, so this counts as a no")
 
 
-def _fee_decision(state: InviteState, fee: int, why: str) -> Decision:
+def _escalate_after_max(state: InviteState, fee: int | None, why: str, exception: str | None = None) -> Decision:
+    """Our maximum has been offered and the creator still wants more (with or without a figure), or argues they are an
+    exception. The manager decides; nothing above max_fee is offered without the manager's explicit approval."""
+    asked = f"{fee}" if fee else "more than our maximum (no figure given)"
+    request = [f"Fee asked: {asked} (approved maximum {state.max_fee}, already offered as our best)"]
+    if exception:
+        request.append(f"Why the creator says they are an exception: {exception}")
+    return Decision("ESCALATE", PENDING_MANAGER, email="holding",
+                    escalation={"kind": "EXCEPTION_REQUEST" if exception else "BUDGET", "requested_fee": fee,
+                                "over_max": True, "creator_request": "\n".join(request),
+                                "reason": (f"We offered our maximum of {state.max_fee} and the creator still wants "
+                                           f"{'more' if not fee else fee}"
+                                           + (", saying they are a special case" if exception else "")
+                                           + ". This concern needs your call: would you like to accept or reject? "
+                                             "Reply approve (optionally with a figure), reject, or the fee you'd "
+                                             "accept. Your decision is final; without approval we decline politely.")},
+                    updates={"budget_escalated": True},
+                    reason=f"{why}: still wants more after our maximum"
+                           + (" and claims to be an exception" if exception else "") + "; manager decides")
+
+
+def _fee_decision(state: InviteState, fee: int, why: str, exception: str | None = None) -> Decision:
     """The creator names a specific fee (as an ask, or as the figure they say yes to)."""
     if fee <= state.cap:
         d = Decision("PROPOSE_FEE", AWAITING_CONFIRMATION, offer=fee, email="agree_requested_fee",
@@ -112,14 +133,7 @@ def _fee_decision(state: InviteState, fee: int, why: str) -> Decision:
                      updates={"current_offer": state.max_fee, "max_counter_sent": True},
                      reason=f"{why}: {fee} is above the maximum {state.max_fee}; one counteroffer at the maximum")
     elif not state.budget_escalated and state.approved_cap is None:
-        d = Decision("ESCALATE", PENDING_MANAGER, email="holding",
-                     escalation={"kind": "BUDGET", "requested_fee": fee, "over_max": True,
-                                 "creator_request": f"Fee of {fee} (approved maximum {state.max_fee})",
-                                 "reason": f"The creator wants {fee}, above the approved maximum of {state.max_fee}, "
-                                           f"even after our one counteroffer at {state.max_fee}. Only you can approve "
-                                           f"a fee above the maximum; otherwise we will politely decline."},
-                     updates={"budget_escalated": True},
-                     reason=f"{why}: still above the maximum after the counteroffer; manager decides")
+        d = _escalate_after_max(state, fee, why, exception)
     else:
         d = Decision("DECLINE", DECLINED, email="decline_over_budget",
                      reason=f"{why}: {fee} is above every approved limit ({state.cap}); polite no")
@@ -144,6 +158,20 @@ def decide(state: InviteState, a: CreatorAnalysis) -> Decision:
 
     if a.intent == CreatorIntent.DECLINED:
         return Decision("DECLINE", DECLINED, email="polite_close", reason="creator declined")
+
+    # End of the negotiation: our maximum is on the table and the creator still pushes back, e.g. "I'm a special case,
+    # your manager will agree". During the negotiation (before the max offer) the normal fee rules apply instead.
+    exception = (a.exception_reason or "claims to be a special case") if a.claims_exception else None
+    pushing_more = (a.intent == CreatorIntent.NEGOTIATION and (a.requested_fee is None or a.requested_fee > state.cap)) \
+        or (exception and a.intent in (CreatorIntent.NEGOTIATION, CreatorIntent.CLARIFICATION_REQUIRED,
+                                       CreatorIntent.OTHER_OR_UNCLEAR) and (a.requested_fee or 0) <= 0) \
+        or (exception and a.requested_fee is not None and a.requested_fee > state.cap)
+    if state.max_counter_sent and pushing_more and not a.special_requests:
+        if not state.budget_escalated and state.approved_cap is None:
+            return _escalate_after_max(state, a.requested_fee, "after our maximum offer", exception)
+        if a.requested_fee is None:
+            return Decision("DECLINE", DECLINED, email="decline_over_budget",
+                            reason="still wants more than every approved limit after the manager decided; polite no")
 
     if a.confidence < CONFIDENCE_FLOOR or a.intent in (CreatorIntent.CLARIFICATION_REQUIRED,
                                                       CreatorIntent.OTHER_OR_UNCLEAR):
@@ -194,7 +222,8 @@ def decide(state: InviteState, a: CreatorAnalysis) -> Decision:
     if a.intent == CreatorIntent.NEGOTIATION:
         if a.requested_fee is None:
             return _unclear(state, "the creator wants a different fee but did not name a figure")
-        return replace(_fee_decision(state, a.requested_fee, f"creator asked for {a.requested_fee}"),
+        return replace(_fee_decision(state, a.requested_fee, f"creator asked for {a.requested_fee}",
+                                     exception=(a.exception_reason or "claims to be a special case") if a.claims_exception else None),
                        answer_question=question)
 
     return _unclear(state, f"no rule for intent {a.intent.value}")
@@ -220,7 +249,7 @@ def decide_after_manager(state: InviteState, escalation: dict, m: ManagerAnalysi
                         reason=m.ambiguity or "manager's reply is not a clear decision")
 
     if escalation.get("over_max"):
-        asked = int(escalation["requested_fee"])
+        asked = int(escalation["requested_fee"]) if escalation.get("requested_fee") else None
         if m.decision == ManagerDecisionKind.REJECTED:
             return Decision("DECLINE", DECLINED, email="decline_over_budget",
                             manager_note=f"Manager-level rejection: {m.note}",
@@ -228,7 +257,9 @@ def decide_after_manager(state: InviteState, escalation: dict, m: ManagerAnalysi
         fee = m.approved_fee or (asked if m.decision == ManagerDecisionKind.APPROVED else None)
         if not fee:
             return Decision("ASK_MANAGER_CLARIFY", PENDING_MANAGER,
-                            reason="manager proposed other terms but no fee figure")
+                            reason="the creator gave no figure, so please reply with the fee you approve"
+                            if m.decision == ManagerDecisionKind.APPROVED else
+                            "manager proposed other terms but no fee figure")
         new_state = replace(state, approved_cap=max(fee, state.approved_cap or 0) if fee > state.max_fee else state.approved_cap,
                             status=AWAITING_CONFIRMATION)
         d = Decision("PROPOSE_FEE", AWAITING_CONFIRMATION, offer=fee, email="agree_requested_fee",
