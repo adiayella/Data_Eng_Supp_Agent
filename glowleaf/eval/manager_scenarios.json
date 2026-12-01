@@ -671,15 +671,14 @@
    },
    "email": "Approved.",
    "expected_decisions": [
-    "APPROVED",
-    "UNCLEAR"
+    "APPROVED"
    ],
    "expected_analysis": {
     "decision": "APPROVED"
    },
-   "expected_action": "ASK_MANAGER_CLARIFY",
+   "expected_action": "ASK_FINAL_FIGURE",
    "expected_offer": null,
-   "expected_next": "Ask the manager which fee to offer; nothing is invented."
+   "expected_next": "Ask the creator for their exact fee; their figure goes back to the manager for accept/reject."
   },
   {
    "id": "MG26",
@@ -709,6 +708,68 @@
    "expected_action": "DECLINE",
    "expected_offer": null,
    "expected_next": "Manager-level rejection: polite no to the creator."
+  },
+  {
+   "id": "MG27",
+   "title": "Approves with no figure after the creator was already asked post-approval",
+   "escalation": {
+    "kind": "EXCEPTION_REQUEST",
+    "over_max": true,
+    "requested_fee": null,
+    "creator_request": "Fee asked: more than our maximum (no figure given)"
+   },
+   "stored": {
+    "intent": "NEGOTIATION"
+   },
+   "state": {
+    "current_offer": 11000,
+    "max_counter_sent": true,
+    "budget_escalated": true,
+    "final_ask_sent": true,
+    "asked_after_approval": true
+   },
+   "email": "Go ahead and approve.",
+   "expected_decisions": [
+    "APPROVED"
+   ],
+   "expected_analysis": {
+    "decision": "APPROVED"
+   },
+   "expected_action": "ASK_MANAGER_CLARIFY",
+   "expected_offer": null,
+   "expected_next": "We already asked the creator for their exact fee after an approval; now the manager sets it."
+  },
+  {
+   "id": "MG28",
+   "title": "Manager: 'Ask her for the figure and get back to me'",
+   "escalation": {
+    "kind": "EXCEPTION_REQUEST",
+    "over_max": true,
+    "requested_fee": null,
+    "creator_request": "Fee asked: more than our maximum (no figure given)"
+   },
+   "stored": {
+    "intent": "NEGOTIATION"
+   },
+   "state": {
+    "current_offer": 13000,
+    "max_counter_sent": true,
+    "budget_escalated": true,
+    "final_ask_sent": true
+   },
+   "email": "Ask Ananya for the figure and accordingly send me an email with how much she is asking for?",
+   "expected_decisions": [
+    "APPROVED",
+    "UNCLEAR",
+    "ALTERNATIVE_TERMS"
+   ],
+   "expected_analysis": {
+    "decision": "APPROVED",
+    "ask_creator_for_figure": true
+   },
+   "expected_action": "ASK_FINAL_FIGURE",
+   "expected_offer": 13000,
+   "expected_next": "Email Ananya asking her exact fee; her figure comes back to the manager."
   }
  ]
 }

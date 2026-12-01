@@ -213,7 +213,11 @@ decision:
   for a question the manager supplies the information. Put any fee the manager names in approved_fee and describe the terms in
   alternative_terms; put information meant for the creator in answer_for_creator.
 - UNCLEAR: anything else: undecided ("let me think"), contradictory, about a different matter, or several readings.
-Only use figures the manager actually writes. note: one short line for the record, e.g. "Approved 30-day exclusivity"."""
+Only use figures the manager actually writes. If the creator named no figure and the manager simply approves
+("approve", "go ahead", "ok, accept"), that is APPROVED (approval in principle; we will ask the creator for the
+exact figure). Do not choose UNCLEAR just because no figure was given. If the manager tells us to ask the creator how much they
+want (e.g. "ask her for the figure and get back to me"), set ask_creator_for_figure=true; that is a clear
+instruction, not UNCLEAR (use decision APPROVED unless they also reject). note: one short line for the record, e.g. "Approved 30-day exclusivity"."""
         return self.generate(prompt, ManagerAnalysis, temperature=0.1)
 
     def draft(self, purpose: str, facts: dict, history: list[dict], instructions: str) -> str:

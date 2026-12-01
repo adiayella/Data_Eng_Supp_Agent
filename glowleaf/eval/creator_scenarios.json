@@ -561,12 +561,9 @@
     "claims_exception": true,
     "exception_reason": "I'm a special case, your manager will accept it"
    },
-   "expected_action": "ESCALATE",
-   "expected_escalation": [
-    "EXCEPTION_REQUEST"
-   ],
-   "expected_offer": null,
-   "expected_response": "Hold reply to the creator; ESCALATION email to the manager quoting why they say they're an exception, asking accept or reject."
+   "expected_action": "ASK_FINAL_FIGURE",
+   "expected_offer": 14000,
+   "expected_response": "Ask once for their final fee (no new offer); then take that figure to the manager."
   },
   {
    "id": "CR30",
@@ -632,13 +629,9 @@
     "claims_exception": true,
     "exception_reason": "14k undervalues my work; 5x engagement"
    },
-   "expected_action": "ESCALATE",
-   "expected_escalation": [
-    "EXCEPTION_REQUEST",
-    "BUDGET"
-   ],
-   "expected_offer": null,
-   "expected_response": "Escalate to the manager with their reasoning; creator told we're checking."
+   "expected_action": "ASK_FINAL_FIGURE",
+   "expected_offer": 14000,
+   "expected_response": "Ask once for their final fee (no new offer); then take that figure to the manager."
   },
   {
    "id": "CR33",
@@ -657,13 +650,9 @@
     "claims_exception": true,
     "exception_reason": "usually charge a lot more"
    },
-   "expected_action": "ESCALATE",
-   "expected_escalation": [
-    "EXCEPTION_REQUEST",
-    "BUDGET"
-   ],
-   "expected_offer": null,
-   "expected_response": "Escalate; no new offer from the system."
+   "expected_action": "ASK_FINAL_FIGURE",
+   "expected_offer": 14000,
+   "expected_response": "Ask once for their final fee (no new offer); then take that figure to the manager."
   },
   {
    "id": "CR34",
@@ -683,13 +672,9 @@
     "claims_exception": true,
     "exception_reason": "I know what my content is worth"
    },
-   "expected_action": "ESCALATE",
-   "expected_escalation": [
-    "EXCEPTION_REQUEST",
-    "BUDGET"
-   ],
-   "expected_offer": null,
-   "expected_response": "Escalate: it's value pushback, not a final no."
+   "expected_action": "ASK_FINAL_FIGURE",
+   "expected_offer": 14000,
+   "expected_response": "Ask once for their final fee (no new offer); then take that figure to the manager."
   },
   {
    "id": "CR35",
@@ -709,6 +694,81 @@
    "expected_action": "DECLINE",
    "expected_offer": null,
    "expected_response": "Polite close; no escalation."
+  },
+  {
+   "id": "CR36",
+   "title": "After we asked for their final figure: names it",
+   "state": {
+    "status": "COUNTERED",
+    "current_offer": 14000,
+    "max_counter_sent": true,
+    "final_ask_sent": true
+   },
+   "email": "Fair enough. My final number is ₹17,500 for the reel and stories, given my engagement.",
+   "expected_intents": [
+    "NEGOTIATION"
+   ],
+   "expected_analysis": {
+    "intent": "NEGOTIATION",
+    "requested_fee": 17500,
+    "claims_exception": true,
+    "exception_reason": "given my engagement"
+   },
+   "expected_action": "ESCALATE",
+   "expected_escalation": [
+    "EXCEPTION_REQUEST",
+    "BUDGET"
+   ],
+   "expected_offer": null,
+   "expected_response": "ESCALATION to the manager with ₹17,500 and their reason."
+  },
+  {
+   "id": "CR37",
+   "title": "After we asked for their final figure: still no number",
+   "state": {
+    "status": "COUNTERED",
+    "current_offer": 14000,
+    "max_counter_sent": true,
+    "final_ask_sent": true
+   },
+   "email": "I'd rather not put a number on it, you know what I'm worth. Just make it more.",
+   "expected_intents": [
+    "NEGOTIATION"
+   ],
+   "expected_analysis": {
+    "intent": "NEGOTIATION",
+    "claims_exception": true,
+    "exception_reason": "you know what I'm worth"
+   },
+   "expected_action": "ESCALATE",
+   "expected_escalation": [
+    "EXCEPTION_REQUEST",
+    "BUDGET"
+   ],
+   "expected_offer": null,
+   "expected_response": "Asked once already: escalate without a figure; the manager names one."
+  },
+  {
+   "id": "CR38",
+   "title": "After we asked for their final figure: comes within budget",
+   "state": {
+    "status": "COUNTERED",
+    "current_offer": 14000,
+    "max_counter_sent": true,
+    "final_ask_sent": true
+   },
+   "email": "Okay, I can do it for 13,500.",
+   "expected_intents": [
+    "NEGOTIATION",
+    "ACCEPTANCE"
+   ],
+   "expected_analysis": {
+    "intent": "NEGOTIATION",
+    "requested_fee": 13500
+   },
+   "expected_action": "PROPOSE_FEE",
+   "expected_offer": 13500,
+   "expected_response": "Offer ₹13,500 back for an explicit yes; no manager needed."
   },
   {
    "id": "CR26",

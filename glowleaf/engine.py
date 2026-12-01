@@ -85,6 +85,14 @@ CREATOR_PURPOSES = {
                      "no for this campaign. Thank them kindly and leave the door open.",
     "decline_over_budget": "Politely say we can't go beyond our budget for this campaign, so we won't be able to "
                            "work together this time. Thank them and leave the door open. Do not state any new offer.",
+    "ask_exact_figure_after_manager": "Tell them the team is open to looking at a higher fee for them (do not say "
+                                      "anything is approved or agreed). Ask them to reply with the exact fee they want for "
+                                      "these deliverables, as one number, so we can confirm it with the team. Do not "
+                                      "name or suggest any amount.",
+    "ask_final_figure": "Thank them and acknowledge, warmly and briefly, how they see the value of their work. Say the "
+                        "fee stated is the most our budget allows for now, and ask them to reply with the one final "
+                        "fee they would want for these deliverables, so we can take it to the team. Do not promise "
+                        "anything and do not name any other amount.",
     "holding": "Thank them. For their request(s) listed in 'creator_requests', say we're checking with the team and "
                "will come back shortly. Do NOT agree or refuse anything, and don't promise an outcome.",
     "answer_question": "Answer their question ('question') using only the facts given; if a detail isn't in the facts "
@@ -274,13 +282,17 @@ class Engine:
                                            thread_id=thread_id, in_reply_to=last["rfc_message_id"] if last else None)
                 except Exception as e:  # noqa: BLE001
                     uncertain = type(e).__name__ == "SendUncertain"
-                    give_up = uncertain or m["attempts"] + 1 >= 5
+                    outage = type(e).__name__ in ("GmailNotConnected", "GmailReconnectRequired", "NotConfigured",
+                                                  "GmailUpstreamError", "RateLimited")
+                    give_up = uncertain or (not outage and m["attempts"] + 1 >= 5)
+                    if outage:  # not this email's fault: retry later without counting the attempt
+                        self.db.exec("UPDATE email_messages SET attempts=attempts-1 WHERE id=%s", (m["id"],))
                     self.db.exec("UPDATE email_messages SET delivery=%s, error=%s WHERE id=%s",
                                  ("uncertain" if uncertain else ("failed" if give_up else "queued"),
                                   f"{type(e).__name__}: {e}"[:500], m["id"]))
                     self.db.monitor("send_failed", email_id=m["id"], purpose=m["purpose"], error=str(e)[:300])
                     failed += 1
-                    if type(e).__name__ in ("GmailNotConnected", "GmailReconnectRequired", "NotConfigured"):
+                    if outage:
                         break
                     continue
                 now = self.now()
@@ -320,22 +332,23 @@ class Engine:
                             "check Gmail Sent before resending' WHERE delivery='sending'")
 
     def release_drafts(self) -> int:
-        """After switching draft -> live: invitations still sitting as drafts get their emails queued for sending."""
-        n = 0
-        for inv in self.db.all("SELECT * FROM invitations WHERE current_status='DRAFTED'"):
-            for d in self.db.all("SELECT gmail_draft_id FROM email_messages WHERE invitation_pk=%s AND "
-                                 "delivery='drafted' AND gmail_draft_id IS NOT NULL", (inv["id"],)):
+        """After switching draft -> live: everything still sitting as a Gmail draft (invitations, escalations,
+        notices, the summary) is deleted from Drafts and queued to be sent properly, so nothing goes out twice."""
+        rows = self.db.all("SELECT * FROM email_messages WHERE direction='out' AND delivery='drafted'")
+        for d in rows:
+            if d["gmail_draft_id"]:
                 try:  # so the same email can't also be sent by hand from Gmail Drafts
                     self.mailer.delete_draft(d["gmail_draft_id"])
                 except Exception as e:  # noqa: BLE001
                     self.db.monitor("draft_delete_failed", draft_id=d["gmail_draft_id"], error=str(e)[:200])
-            with self.db.tx():
-                self.db.exec("UPDATE invitations SET current_status='INVITED', gmail_thread_id=NULL, "
-                             "last_outbound_delivery=NULL WHERE id=%s", (inv["id"],))
-                self.db.exec("UPDATE email_messages SET delivery='queued', idempotency_key=idempotency_key || ':live',"
-                             " gmail_thread_id=NULL WHERE invitation_pk=%s AND delivery='drafted'", (inv["id"],))
-            n += 1
-        return n
+        with self.db.tx():
+            self.db.exec("UPDATE invitations SET current_status='INVITED', gmail_thread_id=NULL, "
+                         "last_outbound_delivery=NULL WHERE current_status='DRAFTED'")
+            self.db.exec("UPDATE escalations SET gmail_thread_id=NULL WHERE id IN (SELECT escalation_id FROM "
+                         "email_messages WHERE delivery='drafted' AND escalation_id IS NOT NULL)")
+            self.db.exec("UPDATE email_messages SET delivery='queued', idempotency_key=idempotency_key || ':live', "
+                         "gmail_thread_id=NULL, gmail_draft_id=NULL WHERE direction='out' AND delivery='drafted'")
+        return len({d["invitation_pk"] for d in rows if d["role"] == "creator" and d["purpose"] == "invite"})
 
     # ---- composing ---------------------------------------------------------------------------------------
     def facts(self, inv: dict, offer: int | None) -> dict:
@@ -369,7 +382,13 @@ class Engine:
             if not problems:
                 return body, "gemini"
         self.db.monitor("draft_fallback_template", invite_id=inv["invite_id"], purpose=purpose, problems=problems)
-        return self._template(purpose, facts), "template"
+        body = self._template(purpose, facts)
+        if check_draft(body, allowed, must_mention=must):
+            neutral = {"manager_decision": "the team has reviewed your request",
+                       "manager_answer": "the team has looked into your question"}
+            body = self._template(purpose, {**facts, **{k: v for k, v in neutral.items() if k in facts}})
+            self.db.monitor("template_sanitised", invite_id=inv["invite_id"], purpose=purpose)
+        return body, "template"
 
     def _template(self, purpose: str, f: dict) -> str:
         """Plain fallback used only if two Gemini drafts fail the checks. Same rules, simpler words."""
@@ -396,6 +415,11 @@ class Engine:
                              "a no for this campaign, but we'd be glad to work together another time.",
             "decline_over_budget": "Thanks for your patience. Unfortunately we can't go beyond our budget for this "
                                    "campaign, so we won't be able to work together this time. We'd love to stay in touch.",
+            "ask_exact_figure_after_manager": f"Good news: the team is open to looking at a higher fee for you. Could you "
+                                              f"reply with the exact fee you'd want for {f['deliverables']}? We'll "
+                                              f"confirm it with them.",
+            "ask_final_figure": f"Thanks for explaining. {fee} is the most our budget allows right now. Could you reply "
+                                f"with the final fee you'd want for {f['deliverables']}? We'll take it to the team.",
             "holding": "Thanks for your note. We're checking your request with the team and will come back to you "
                        "shortly.",
             "answer_question": f"Thanks for asking. Here's what we can share: the campaign is {f['campaign']}, the "
@@ -564,7 +588,12 @@ class Engine:
         return R.InviteState(status=inv["current_status"], standard_fee=inv["standard_fee"], max_fee=inv["max_fee"],
                              current_offer=inv["current_offer"], approved_cap=inv["approved_cap"],
                              max_counter_sent=inv["max_counter_sent"], clarification_sent=inv["clarification_sent"],
-                             budget_escalated=inv["budget_escalated"], resolved_terms=set(inv["resolved_terms"] or []))
+                             budget_escalated=inv["budget_escalated"], resolved_terms=set(inv["resolved_terms"] or []),
+                             final_ask_sent=bool(inv.get("final_ask_sent")),
+                             asked_after_approval=bool(inv.get("asked_after_approval")),
+                             open_escalation_over_max=bool(self.db.val(
+                                 "SELECT over_max FROM escalations WHERE invitation_pk=%s AND status<>'RESOLVED' "
+                                 "ORDER BY id DESC LIMIT 1", (inv["id"],))))
 
     def _creator_email(self, inv: dict, m: Inbound) -> None:
         text = _latest_part(m.body)
@@ -587,23 +616,73 @@ class Engine:
         if decision.email and not decision.escalation:
             body, by = self._compose_for(inv, decision, analysis)
         esc_body = esc_by = holding = holding_by = None
-        if decision.escalation:
+        open_esc = self.db.one("SELECT * FROM escalations WHERE invitation_pk=%s AND status<>'RESOLVED' ORDER BY id DESC "
+                               "LIMIT 1", (inv["id"],)) if inv["current_status"] == R.PENDING_MANAGER else None
+        withdraw = bool(open_esc) and decision.updates.get("_withdraw_escalation")
+        mgr_note = mgr_by = None
+        if decision.action == "UPDATE_ESCALATION" and open_esc:
+            mgr_note, mgr_by = self._manager_update_body(inv, open_esc, decision.escalation["requested_fee"], text)
+        elif withdraw:
+            mgr_note, mgr_by = self._manager_update_body(inv, open_esc, decision.offer, text, withdrawn=True)
+        elif decision.escalation:
             holding, holding_by = self._compose_for(inv, decision, analysis)
             esc_body, esc_by = self._escalation_body(inv, decision.escalation, text)
 
         with self.db.tx():
             self._record_in(inv, m, "creator", a_json)
-            self.db.exec("UPDATE invitations SET last_inbound_at=%s, last_processed_message_id=%s WHERE id=%s",
-                         (self.now(), m.id, inv["id"]))
+            if decision.action == "IGNORE":  # an out-of-office is not a response: reminder timers keep running
+                self.db.exec("UPDATE invitations SET last_processed_message_id=%s WHERE id=%s", (m.id, inv["id"]))
+            else:
+                self.db.exec("UPDATE invitations SET last_inbound_at=%s, last_processed_message_id=%s WHERE id=%s",
+                             (self.now(), m.id, inv["id"]))
             if analysis and (analysis.requested_fee or (analysis.accepted_fee and analysis.accepted_fee != inv["current_offer"])):
                 fee = analysis.requested_fee or analysis.accepted_fee
                 self.db.exec("UPDATE invitations SET requested_fee=%s WHERE id=%s", (fee, inv["id"]))
                 self.db.exec("INSERT INTO offers (invitation_pk, party, kind, amount) VALUES (%s,'creator','request',%s)",
                              (inv["id"], fee))
             self._apply(inv, decision, m, body, by, analysis)
-            if decision.escalation:
+            if decision.action == "UPDATE_ESCALATION" and open_esc:
+                fee = decision.escalation["requested_fee"]
+                self.db.exec("UPDATE escalations SET requested_fee=%s, creator_request=creator_request || %s WHERE id=%s",
+                             (fee, f"\nUpdated ask: {fee}", open_esc["id"]))
+                self._queue_raw(batch_id=inv["batch_id"], invitation_pk=inv["id"], to=inv["manager_email"],
+                                role="manager", purpose="escalation_update", subject=escalation_subject(inv),
+                                body=mgr_note, by=mgr_by, key=f"esc:{open_esc['id']}:update:{m.id}",
+                                escalation_id=open_esc["id"])
+            elif withdraw:
+                self.db.exec("UPDATE escalations SET status='RESOLVED', resolved_at=%s, reason=reason || %s WHERE id=%s",
+                             (self.now(), " [Withdrawn: the creator came down within the approved limit]", open_esc["id"]))
+                self._queue_raw(batch_id=inv["batch_id"], invitation_pk=inv["id"], to=inv["manager_email"],
+                                role="manager", purpose="escalation_withdrawn", subject=escalation_subject(inv),
+                                body=mgr_note, by=mgr_by, key=f"esc:{open_esc['id']}:withdrawn:{m.id}",
+                                escalation_id=open_esc["id"])
+            elif decision.escalation:
                 self._open_escalation(inv, decision, analysis, m, holding, holding_by, esc_body, esc_by)
             self._mark(m, f"creator:{decision.action}", inv["id"])
+
+    def _manager_update_body(self, inv: dict, esc: dict, fee: int | None, creator_text: str,
+                             withdrawn: bool = False) -> tuple[str, str]:
+        """A short follow-up in the ESCALATION thread when the creator changes their figure while it's open."""
+        if withdrawn:
+            ask = (f"No decision is needed from you any more: {inv['creator_name']} has come down to {rupees(fee)}, "
+                   f"within the approved maximum of {rupees(inv['max_fee'])}. We've offered it and will confirm once "
+                   f"they say yes.")
+        else:
+            ask = (f"Update: {inv['creator_name']} now asks for {rupees(fee)} (approved maximum "
+                   f"{rupees(inv['max_fee'])}). Please reply approve, reject, or the fee you'd accept.")
+        try:
+            intro = self.llm.draft("manager_escalation_update", {"signature": self.s.signature,
+                                                                 "creator": inv["creator_name"], "update": ask}, [],
+                                   "Write a 1-2 sentence note to the brand manager (greet with 'Hi') that passes on the "
+                                   "update given, in natural words, without changing any figure. End with the sign-off.")
+            if check_draft(intro, {a for a in (fee, inv["max_fee"]) if a}) or not intro.strip():
+                raise LLMError("update note failed checks")
+            by = "gemini"
+        except LLMError:
+            intro, by = f"Hi,\n\n{ask}\n\n{self.s.signature}", "template"
+        return _insert_before_signoff(intro, self.s.signature,
+                                      f"{ask}\n\nInvitation: {inv['invite_id']}\n"
+                                      f"Creator's latest email:\n{_quote(creator_text[:1500])}"), by
 
     def _compose_for(self, inv: dict, d: R.Decision, a: CreatorAnalysis | None, extra: dict | None = None):
         extra = dict(extra or {})
@@ -621,7 +700,7 @@ class Engine:
                 extra["also_answer_their_question"] = d.answer_question
         offer = d.offer if d.offer is not None else (inv["current_offer"] if d.email in (
             "reminder", "clarification", "answer_question", "manager_answer") else None)
-        if d.email in ("polite_close", "close_unclear", "decline_over_budget", "holding"):
+        if d.email in ("polite_close", "close_unclear", "decline_over_budget", "holding", "ask_exact_figure_after_manager"):
             offer = None
         return self.compose(inv, d.email, offer=offer, extra=extra, allowed_extra=allowed_extra)
 
@@ -630,6 +709,7 @@ class Engine:
         """Writes a decision's state change (and queues its creator email) inside the caller's transaction."""
         now = self.now()
         u = dict(d.updates)
+        withdraw = u.pop("_withdraw_escalation", False)
         u["current_status"] = d.status
         u["status_detail"] = d.reason[:300]
         u["awaiting"] = ("manager" if d.status == R.PENDING_MANAGER else
@@ -639,8 +719,15 @@ class Engine:
             u["manager_note"] = d.manager_note
         if "resolved_terms" in u:
             u["resolved_terms"] = list(u["resolved_terms"])
+        if withdraw:
+            u["escalation_status"] = "RESOLVED"
+            u["manager_note"] = f"No decision needed: the creator came down to {d.offer}, within the approved limit"
+        if d.action == "UPDATE_ESCALATION":
+            u.pop("current_status")  # unchanged; only the escalation's figure moves
         cols = ", ".join(f"{k}=%s" for k in u) + ", updated_at=%s"
         self.db.exec(f"UPDATE invitations SET {cols} WHERE id=%s", (*u.values(), now, inv["id"]))
+        if d.status in R.TERMINAL:
+            self._close_escalations(inv["id"], d.status)
         self.db.event(inv["id"], d.action.lower(), inv["current_status"], d.status, reason=d.reason,
                       offer=d.offer, message_id=m.id if m else None,
                       intent=analysis.intent.value if analysis else None)
@@ -673,7 +760,18 @@ class Engine:
                              "'none', status_detail=%s, updated_at=%s WHERE id=%s",
                              (f"Added to do-not-contact by the manager: {reason}"[:300], self.now(), other["id"]))
                 self.db.event(other["id"], "manager_block", other["current_status"], R.DO_NOT_CONTACT, reason=reason)
+                self._close_escalations(other["id"], "DO_NOT_CONTACT")
             return len(rows)
+
+    def _close_escalations(self, invitation_pk: int, why: str) -> int:
+        """An invitation that is finished (declined, opted out, cancelled...) has nothing left for the manager to
+        decide: close its open escalations so a later manager reply can't bring it back to life."""
+        n = self.db.exec("UPDATE escalations SET status='RESOLVED', resolved_at=%s, reason=reason || %s WHERE "
+                         "invitation_pk=%s AND status<>'RESOLVED'", (self.now(), f" [Closed: invitation {why}]",
+                                                                    invitation_pk))
+        if n:
+            self.db.exec("UPDATE invitations SET escalation_status='RESOLVED' WHERE id=%s", (invitation_pk,))
+        return n
 
     def _opt_out(self, inv: dict, m: Inbound | None) -> None:
         self.db.exec("INSERT INTO do_not_contact (email, creator_id, name, reason, source) VALUES (%s,%s,%s,%s,"
@@ -690,6 +788,7 @@ class Engine:
                          (f"Address opted out via {inv['invite_id']}", self.now(), other["id"]))
             self.db.event(other["id"], "opt_out_same_address", other["current_status"], R.DO_NOT_CONTACT,
                           via=inv["invite_id"])
+            self._close_escalations(other["id"], "DO_NOT_CONTACT")
 
     # ---- escalations ---------------------------------------------------------------------------------------
     def _escalation_body(self, inv: dict, esc: dict, creator_text: str) -> tuple[str, str]:
@@ -744,7 +843,7 @@ class Engine:
 
     def _manager_email(self, inv: dict, esc: dict, m: Inbound) -> None:
         text = _latest_part(m.body)
-        if esc["status"] == "RESOLVED":
+        if esc["status"] == "RESOLVED" or inv["current_status"] in R.TERMINAL:
             with self.db.tx():
                 self._record_in(inv, m, "manager", {"note": "escalation already resolved"}, esc["id"])
                 self._mark(m, "manager:after_resolution", inv["id"])
@@ -832,6 +931,13 @@ class Engine:
                                         reminder_after=self.s.reminder_after_min,
                                         no_response_after=self.s.no_response_after_min)
                 if step == "REMINDER":
+                    prior = self.db.one("SELECT delivery, created_at FROM email_messages WHERE idempotency_key=%s",
+                                        (f"inv:{inv['id']}:reminder",))
+                    if prior:  # the one reminder already exists (e.g. it failed to send): don't compose another
+                        if prior["delivery"] in ("failed", "uncertain"):
+                            self.db.exec("UPDATE invitations SET reminder_sent=true, reminder_sent_at=%s WHERE id=%s",
+                                         (prior["created_at"], inv["id"]))
+                        continue
                     try:
                         body, by = self.compose(inv, "reminder", offer=inv["current_offer"])
                     except LLMError:
@@ -874,7 +980,7 @@ class Engine:
             invs = self.db.all("SELECT current_status FROM invitations WHERE batch_id=%s", (batch["id"],))
             all_done = all(i["current_status"] in R.TERMINAL for i in invs)
             overdue = batch["summary_deadline"] and self.now() >= batch["summary_deadline"]
-            if not (all_done or overdue or force) or batch["summary_sent_at"]:
+            if not (all_done or overdue or force) or batch["summary_sent_at"] or batch["status"] != "ACTIVE":
                 return False
             lines, st, rows = self.summary_lines(batch["id"])
             open_n = st["ESCALATED"] + st["IN_PROGRESS"]
@@ -908,13 +1014,17 @@ class Engine:
                         ", ".join(f"{b['invite_id']} {b['creator_name']}" for b in blocked) if blocked else ""))
             body = _insert_before_signoff(intro, self.s.signature, block)
             managers = sorted({r["manager_email"] for r in rows})
+            bodies = {managers[0]: body} if len(managers) == 1 else {
+                mgr: _insert_before_signoff(intro, self.s.signature, _summary_block(
+                    [r for r in rows if r["manager_email"] == mgr])) for mgr in managers}  # each manager: their own rows
             with self.db.tx():
                 if self.db.exec("UPDATE batches SET summary_sent_at=%s, status='SUMMARY_SENT' WHERE id=%s AND "
                                 "summary_sent_at IS NULL", (self.now(), batch["id"])) != 1:
                     return False
                 for mgr in managers:
                     self._queue_raw(batch_id=batch["id"], to=mgr, role="manager", purpose="summary",
-                                    subject=SUMMARY_SUBJECT, body=body, by=by, key=f"batch:{batch['id']}:summary:{mgr}")
+                                    subject=SUMMARY_SUBJECT, body=bodies[mgr], by=by,
+                                    key=f"batch:{batch['id']}:summary:{mgr}")
                 self.db.monitor("summary_queued", batch_id=batch["id"], reason="all settled" if all_done else
                                 ("deadline" if overdue else "manual"), lines=lines)
         self.dispatch()
@@ -928,10 +1038,25 @@ class Engine:
             self.db.exec("UPDATE email_messages SET delivery='failed', error='cancelled' WHERE batch_id=%s AND "
                          "delivery='queued'", (batch_id,))
             self.db.exec("UPDATE batches SET status='CANCELLED' WHERE id=%s AND status<>'INVALID'", (batch_id,))
+            self.db.exec("UPDATE escalations SET status='RESOLVED', resolved_at=now(), reason=reason || "
+                         "' [Closed: upload cancelled]' WHERE status<>'RESOLVED' AND invitation_pk IN "
+                         "(SELECT id FROM invitations WHERE batch_id=%s)", (batch_id,))
             return n
 
 
 # ---- helpers ---------------------------------------------------------------------------------------------
+def _summary_block(rows: list[dict]) -> str:
+    """Totals plus one 'INV-001 | CONFIRMED | 12000' line per invitation, for one manager's invitations."""
+    sts = [summary_status(r) for r in rows]
+    lines = [f"{r['invite_id']} | {st} | {r['agreed_fee'] if st == 'CONFIRMED' else '-'}" for r, st in zip(rows, sts)]
+    esc_ever = sum(1 for r in rows if r["escalation_status"] != "NONE")
+    stats = (f"Total invitations: {len(rows)}\nConfirmed: {sts.count('CONFIRMED')}\nDeclined: {sts.count('DECLINED')}\n"
+             f"No response: {sts.count('NO_RESPONSE')}\nEscalated: {esc_ever} (still waiting on your decision: "
+             f"{sts.count('ESCALATED')})")
+    notes = [f"{r['invite_id']}: {r['manager_note']}" for r in rows if r["manager_note"]]
+    return stats + "\n\n" + "\n".join(lines) + ("\n\nManager decisions:\n" + "\n".join(notes) if notes else "")
+
+
 def summary_status(i: dict) -> str:
     s = i["current_status"]
     if s in (R.CONFIRMED, R.DECLINED, R.NO_RESPONSE):

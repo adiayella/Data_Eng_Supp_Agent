@@ -62,6 +62,9 @@ class InviteState:
     max_counter_sent: bool = False
     clarification_sent: bool = False
     budget_escalated: bool = False
+    final_ask_sent: bool = False   # after our max: we asked the creator once for their final figure
+    asked_after_approval: bool = False    # manager approved in principle; we asked the creator for the exact fee
+    open_escalation_over_max: bool = False  # the open escalation (if any) is about a fee above the maximum
     resolved_terms: set[str] = field(default_factory=set)   # escalation kinds the manager already decided
 
     @property
@@ -154,6 +157,16 @@ def decide(state: InviteState, a: CreatorAnalysis) -> Decision:
         if a.intent == CreatorIntent.DECLINED:
             return Decision("DECLINE", DECLINED, email="polite_close",
                             reason="creator withdrew while the manager was deciding")
+        # A new amount while the manager is deciding (only for fee escalations, never over open special terms)
+        fee = a.requested_fee or (a.accepted_fee if a.intent == CreatorIntent.ACCEPTANCE else None)
+        if fee and state.open_escalation_over_max and not a.special_requests and a.confidence >= CONFIDENCE_FLOOR:
+            if fee <= state.cap:   # came down to within our limit: no manager decision needed any more
+                d = _fee_decision(replace(state, status=COUNTERED), fee,
+                                  f"creator came down to {fee} while the manager was deciding")
+                d.updates = {**d.updates, "_withdraw_escalation": True}
+                return d
+            return Decision("UPDATE_ESCALATION", PENDING_MANAGER, escalation={"requested_fee": fee},
+                            reason=f"creator now asks {fee}; the manager's escalation is updated with the new figure")
         return Decision("HOLD", PENDING_MANAGER, reason="waiting for the manager's decision; message recorded")
 
     # End of the negotiation: our maximum is on the table and the creator still pushes back on value, explicitly
@@ -167,6 +180,13 @@ def decide(state: InviteState, a: CreatorAnalysis) -> Decision:
                                                        CreatorIntent.AUTO_REPLY))
         if pushing_more:
             if not state.budget_escalated and state.approved_cap is None:
+                if a.requested_fee is None and not state.final_ask_sent:
+                    # before involving the manager, get the creator's own final figure (asked once)
+                    return Decision("ASK_FINAL_FIGURE", COUNTERED, email="ask_final_figure", offer=state.current_offer,
+                                    updates={"final_ask_sent": True},
+                                    reason="wants more than our maximum but named no figure; asking once for their "
+                                           "final fee before taking it to the manager"
+                                           + (f" ({exception})" if exception else ""))
                 return _escalate_after_max(state, a.requested_fee, "after our maximum offer", exception)
             return Decision("DECLINE", DECLINED, email="decline_over_budget",
                             reason="still wants more than every approved limit after the manager decided; polite no")
@@ -245,6 +265,14 @@ def decide_after_manager(state: InviteState, escalation: dict, m: ManagerAnalysi
     """Next step once the manager replies to an escalation. The manager's call is final (user decision 2026-12-01),
     and it is the only thing that can lift a fee above max_fee."""
     kind = escalation["kind"]
+    if escalation.get("over_max") and m.ask_creator_for_figure and m.decision != ManagerDecisionKind.REJECTED \
+            and not m.approved_fee:
+        # explicit instruction from the manager: get the creator's exact figure and bring it back
+        return Decision("ASK_FINAL_FIGURE", COUNTERED, email="ask_exact_figure_after_manager", offer=state.current_offer,
+                        updates={"final_ask_sent": True, "budget_escalated": False, "asked_after_approval": True},
+                        manager_note=f"Manager asked us to get the creator's exact fee ({m.note}); it will come back "
+                                     f"to the manager for accept / reject",
+                        reason="manager asked us to get the creator's exact figure first")
     if m.decision == ManagerDecisionKind.UNCLEAR or m.confidence < CONFIDENCE_FLOOR:
         return Decision("ASK_MANAGER_CLARIFY", PENDING_MANAGER,
                         reason=m.ambiguity or "manager's reply is not a clear decision")
@@ -256,9 +284,18 @@ def decide_after_manager(state: InviteState, escalation: dict, m: ManagerAnalysi
                             manager_note=f"Manager-level rejection: {m.note}",
                             reason="manager rejected the fee above the maximum")
         fee = m.approved_fee or (asked if m.decision == ManagerDecisionKind.APPROVED else None)
+        if not fee and m.decision == ManagerDecisionKind.APPROVED and not state.asked_after_approval:
+            # Manager is open to going above the max, but nobody named an amount: ask the creator for their exact
+            # fee; that figure then goes back to the manager for a final accept / reject.
+            return Decision("ASK_FINAL_FIGURE", COUNTERED, email="ask_exact_figure_after_manager",
+                            offer=state.current_offer,
+                            updates={"final_ask_sent": True, "budget_escalated": False, "asked_after_approval": True},
+                            manager_note=f"Manager open to going above the maximum ({m.note}); asked the creator for "
+                                         f"their exact fee, which will come back to the manager",
+                            reason="manager approved in principle without a figure; asking the creator for the exact fee")
         if not fee:
             return Decision("ASK_MANAGER_CLARIFY", PENDING_MANAGER,
-                            reason="the creator gave no figure, so please reply with the fee you approve"
+                            reason="no fee figure from the creator or the manager; please reply with the fee you approve"
                             if m.decision == ManagerDecisionKind.APPROVED else
                             "manager proposed other terms but no fee figure")
         new_state = replace(state, approved_cap=max(fee, state.approved_cap or 0) if fee > state.max_fee else state.approved_cap,

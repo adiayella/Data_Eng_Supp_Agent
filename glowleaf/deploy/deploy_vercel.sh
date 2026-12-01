@@ -18,7 +18,8 @@ ensure() {  # generate a random secret once and keep it in ~/API_KEYS.env
     printf '\n# Glowleaf on Vercel · %s · added %s\n%s=%s\n' "$2" "$(date +%F)" "$1" "$(openssl rand -base64 24 | tr -d '/+=' )" >> "$KEYS"
   fi
 }
-ensure GLOWLEAF_APP_PASSWORD "dashboard password (any username)"
+# Dashboard is public (owner's choice, 2026-12-01). To protect it again, add back:
+#   --env GLOWLEAF_APP_PASSWORD="$(get GLOWLEAF_APP_PASSWORD "$KEYS")"
 ensure GLOWLEAF_CRON_SECRET "Vercel Cron bearer secret"
 ensure GLOWLEAF_PUSH_TOKEN "Gmail push (Pub/Sub) webhook token"
 TOPIC="${GLOWLEAF_PUBSUB_TOPIC:-projects/zippy-cab-516406-p4/topics/glowleaf-gmail}"
@@ -32,7 +33,6 @@ npx -y vercel@latest deploy --prod --yes --scope mesa-2a1a \
   --env GOOGLE_CLIENT_SECRET="$(get GOOGLE_CLIENT_SECRET "$HOME/.config/gmail_oauth/.env")" \
   --env TOKEN_ENCRYPTION_KEY="$(get TOKEN_ENCRYPTION_KEY "$HOME/.config/gmail_oauth/.env")" \
   --env GOOGLE_REDIRECT_URI="https://$DOMAIN/auth/google/callback" \
-  --env GLOWLEAF_APP_PASSWORD="$(get GLOWLEAF_APP_PASSWORD "$KEYS")" \
   --env CRON_SECRET="$(get GLOWLEAF_CRON_SECRET "$KEYS")" \
   --env GLOWLEAF_PUSH_TOKEN="$(get GLOWLEAF_PUSH_TOKEN "$KEYS")" \
   --env GLOWLEAF_PUBSUB_TOPIC="$TOPIC" \

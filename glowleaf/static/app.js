@@ -52,7 +52,7 @@ async function loadStatus() {
   $("#modeText").textContent = live ? "Emails go out from your Gmail as they are decided." : "Emails are saved as Gmail drafts. Nothing reaches creators.";
   $("#modeBtn").textContent = live ? "Back to draft mode" : "Enable live sending";
   $("#modeHint").textContent = live ? "Live mode: invitations will be emailed to creators as soon as the file is accepted." : "Draft mode: invitations are written as Gmail drafts only.";
-  $("#acct").title = s.gmail.connected ? `Gmail: ${s.gmail.email}` : "Gmail not connected";
+  $("#acct").title = s.gmail.connected ? "Gmail connected" : "Gmail not connected";
 }
 $("#modeBtn").onclick = async () => {
   const live = state.status?.send_mode === "live";
@@ -107,7 +107,7 @@ async function renderDashboard() {
   const s = state.status;
   if (s) {
     const lr = s.worker || {};
-    $("#monTitle").textContent = s.gmail.connected ? `Watching ${s.gmail.email}` : "Gmail is not connected";
+    $("#monTitle").textContent = s.gmail.connected ? "Inbox monitor" : "Gmail is not connected";
     $("#monText").textContent = `Inbox checked ${s.last_poll ? ago(s.last_poll.created_at) : "not yet"}${s.worker_alive ? " · checks every " + s.timers.poll_interval_s + "s" : ""} · ${s.send_mode === "live" ? "live sending" : "draft mode"}${s.uncertain_sends ? ` · ${s.uncertain_sends} send(s) need checking` : ""}`;
   }
 }
@@ -243,13 +243,13 @@ $("#cancelBatch").onclick = async () => { if (!state.batch || !confirm("Cancel t
 async function renderSettings() {
   const s = state.status || {};
   const g = s.gemini || {};
-  $("#conn").innerHTML = `<p><b>Gmail (Google OAuth 2.0 + Gmail API)</b>: ${s.gmail?.connected ? "connected as " + esc(s.gmail.email) : '<span style="color:var(--danger)">not connected</span> ' + esc(s.gmail?.error || "")}</p>
-    <div class="row" style="margin-bottom:12px"><a class="btn small" href="/auth/google">${s.gmail?.connected ? "Reconnect Gmail" : "Connect Gmail"}</a>${s.gmail?.connected ? `<button class="btn ghost small" id="testSend">Send test email to ${esc(s.gmail.email)}</button>` : ""}</div><p><b>Gemini</b>: ${g.models?.length ? esc(g.models.join(", ")) : esc(g.error || "unknown")}${g.held && Object.keys(g.held).length ? ` <span class="faint">(cooling down: ${esc(Object.keys(g.held).join(", "))})</span>` : ""}</p><p><b>Database</b>: Neon Postgres, schema <span class="mono">glowleaf</span></p><p class="faint">Inbox last checked ${s.last_poll ? ago(s.last_poll.created_at) : "not yet"}</p>`;
+  $("#conn").innerHTML = `<p><b>Gmail (Google OAuth 2.0 + Gmail API)</b>: ${s.gmail?.connected ? "connected" : '<span style="color:var(--danger)">not connected</span> ' + esc(s.gmail?.error || "")}</p>
+    <div class="row" style="margin-bottom:12px"><a class="btn small" href="/auth/google">${s.gmail?.connected ? "Reconnect Gmail" : "Connect Gmail"}</a>${s.gmail?.connected ? `<button class="btn ghost small" id="testSend">Send a test email</button>` : ""}</div><p><b>Gemini</b>: ${g.models?.length ? esc(g.models.join(", ")) : esc(g.error || "unknown")}${g.held && Object.keys(g.held).length ? ` <span class="faint">(cooling down: ${esc(Object.keys(g.held).join(", "))})</span>` : ""}</p><p><b>Database</b>: Neon Postgres, schema <span class="mono">glowleaf</span></p><p class="faint">Inbox last checked ${s.last_poll ? ago(s.last_poll.created_at) : "not yet"}</p>`;
   const ts = $("#testSend");
   if (ts) ts.onclick = async () => {
-    if (!confirm(`Send one test email to ${s.gmail.email} (your own account) through the Gmail API?`)) return;
+    if (!confirm("Send one test email to the connected Gmail account itself through the Gmail API?")) return;
     ts.disabled = true;
-    try { const r = await api("/api/gmail/test-send", { method: "POST" }); toast(`Test email sent to ${r.to}. Check your inbox.`); } catch (e) { toast(e.message); }
+    try { const r = await api("/api/gmail/test-send", { method: "POST" }); toast("Test email sent to the connected account. Check its inbox."); } catch (e) { toast(e.message); }
     ts.disabled = false;
   };
   const p = s.push || {};

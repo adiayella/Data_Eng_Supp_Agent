@@ -263,6 +263,7 @@ def test_draft_mode_holds_timers_and_release(env):
 def test_special_case_after_max_offer_goes_to_manager(env):
     eng, mail, llm, clock = env
     llm.creator.update({"A16": ca("NEGOTIATION", fee=16000, exception="I'm special"),
+                        "SPECIAL final": ca("NEGOTIATION", fee=16000, exception="I'm a special case"),
                         "SPECIAL": ca("NEGOTIATION", exception="I'm a special case, your manager will accept it"),
                         "YES": ca("ACCEPTANCE")})
     llm.manager["GO16"] = ma("APPROVED", fee=16000, note="approved as an exception")
@@ -270,6 +271,10 @@ def test_special_case_after_max_offer_goes_to_manager(env):
     creator_reply(eng, mail, clock, "INV-001", "A16 I want 16000, I'm special")
     assert inv(eng, "INV-001")["current_status"] == R.COUNTERED  # negotiation first: one max counteroffer
     creator_reply(eng, mail, clock, "INV-001", "SPECIAL I am a special case, your manager will accept it")
+    assert inv(eng, "INV-001")["current_status"] == R.COUNTERED  # first we ask for their final figure
+    assert mail.last_to("riya@creators.test")["body"].startswith("Hi Riya,\n\n[ask_final_figure]")
+    assert not [m for m in mail.outbox if m["subject"] == "ESCALATION [INV-001]"]
+    creator_reply(eng, mail, clock, "INV-001", "SPECIAL final is 16000, I'm a special case")
     i = inv(eng, "INV-001")
     assert i["current_status"] == R.PENDING_MANAGER
     esc = [m for m in mail.outbox if m["subject"] == "ESCALATION [INV-001]"]
@@ -337,6 +342,7 @@ def test_own_account_replies_count_as_creator_and_manager_replies(env):
     eng.set_pilot_mode(False)  # the off switch (env GLOWLEAF_OWN_REPLIES_COUNT=0); default is on
     llm.creator["20k"] = ca("NEGOTIATION", fee=20000)
     llm.manager["Reject"] = ma("REJECTED", note="no")
+    llm.creator["more, 19000"] = ca("NEGOTIATION", fee=19000, exception="I'm worth it")
     llm.creator["more"] = ca("NEGOTIATION", exception="I'm worth it")
     eng.upload("p.xlsx", workbook(CREATORS[:2], invites(2)))
     i = inv(eng, "INV-002")
@@ -350,6 +356,9 @@ def test_own_account_replies_count_as_creator_and_manager_replies(env):
     assert i["current_status"] == R.COUNTERED and i["current_offer"] == 16000
     mail.own_sent.append({"id": "own2", "thread_id": i["gmail_thread_id"], "subject": "Re: x", "body": "more please"})
     eng.poll()
+    assert inv(eng, "INV-002")["current_status"] == R.COUNTERED  # asked for their final figure first
+    mail.own_sent.append({"id": "own2b", "thread_id": i["gmail_thread_id"], "subject": "Re: x", "body": "more, 19000"})
+    eng.poll()
     assert inv(eng, "INV-002")["current_status"] == R.PENDING_MANAGER
     esc = eng.db.one("SELECT gmail_thread_id FROM escalations WHERE invitation_pk=%s", (i["id"],))
     mail.own_sent.append({"id": "own3", "thread_id": esc["gmail_thread_id"], "subject": "Re: ESCALATION [INV-002]",
@@ -357,3 +366,109 @@ def test_own_account_replies_count_as_creator_and_manager_replies(env):
     eng.poll()  # typed from the brand account in the escalation thread = the manager's decision
     i = inv(eng, "INV-002")
     assert i["current_status"] == R.DECLINED and i["manager_note"].startswith("Manager-level rejection")
+
+
+
+def test_new_amounts_while_manager_decides_and_dynamic_manager_addresses(env):
+    eng, mail, llm, clock = env
+    llm.creator.update({"18k": ca("NEGOTIATION", fee=18000), "17k": ca("NEGOTIATION", fee=17000),
+                        "16500": ca("NEGOTIATION", fee=16500), "13k": ca("NEGOTIATION", fee=13000)})
+    rows = [("INV-001", "C001", "Glow Serum Launch", "1 Reel", "2026-12-20", "first.manager@brand.test"),
+            ("INV-002", "C002", "Glow Serum Launch", "1 Reel", "2026-12-20", "second.manager@brand.test")]
+    eng.upload("m.xlsx", workbook(CREATORS[:2], rows))
+    assert {m["to"] for m in mail.outbox} == {"riya@creators.test", "arjun@creators.test"}
+    for k, (ask1, ask2) in {"INV-001": ("18k is 18000", "17k ok 17000"), "INV-002": ("18k is 18000", "17k ok 17000")}.items():
+        creator_reply(eng, mail, clock, k, ask1)   # above max -> counter at max
+        creator_reply(eng, mail, clock, k, ask2)   # still above, with a figure -> manager
+    esc = {m["to"]: m for m in mail.outbox if m["subject"].startswith("ESCALATION")}
+    assert set(esc) == {"first.manager@brand.test", "second.manager@brand.test"}  # each invitation's own manager
+    assert "[INV-001]" in esc["first.manager@brand.test"]["subject"] and "[INV-002]" in esc["second.manager@brand.test"]["subject"]
+    # INV-001: creator changes the figure while the manager decides -> the manager gets an update
+    creator_reply(eng, mail, clock, "INV-001", "16500 final")
+    upd = [m for m in mail.outbox if m["to"] == "first.manager@brand.test"][-1]
+    assert upd["subject"] == "ESCALATION [INV-001]" and "16,500" in upd["body"]
+    assert eng.db.val("SELECT requested_fee FROM escalations WHERE invitation_pk=%s",
+                      (inv(eng, "INV-001")["id"],)) == 16500
+    # INV-002: creator comes down within the max (12000..16000) -> offered, escalation withdrawn, manager told
+    creator_reply(eng, mail, clock, "INV-002", "13k then, 13000")
+    i2 = inv(eng, "INV-002")
+    assert i2["current_status"] == R.AWAITING_CONFIRMATION and i2["current_offer"] == 13000
+    assert i2["escalation_status"] == "RESOLVED"
+    note = [m for m in mail.outbox if m["to"] == "second.manager@brand.test"][-1]
+    assert "No decision is needed" in note["body"]
+    assert all(m["to"] in {"riya@creators.test", "arjun@creators.test", "first.manager@brand.test",
+                           "second.manager@brand.test"} for m in mail.outbox)
+    # one summary per manager, each with only their own invitations
+    b = eng.db.one("SELECT * FROM batches ORDER BY id DESC LIMIT 1")
+    assert eng.maybe_send_summary(b, force=True)
+    summ = {m["to"]: m["body"] for m in mail.outbox if m["subject"] == "Creator outreach summary"}
+    assert set(summ) == {"first.manager@brand.test", "second.manager@brand.test"}
+    assert "INV-001 | ESCALATED | -" in summ["first.manager@brand.test"] and "INV-002" not in summ["first.manager@brand.test"]
+    assert "INV-002 | IN_PROGRESS | -" in summ["second.manager@brand.test"] and "INV-001" not in summ["second.manager@brand.test"]
+
+
+def test_manager_approves_in_principle_then_creator_names_exact_fee(env):
+    eng, mail, llm, clock = env
+    llm.creator.update({"17k": ca("NEGOTIATION", fee=17000), "SPECIAL": ca("NEGOTIATION", exception="I'm special"),
+                        "EXACT": ca("NEGOTIATION", fee=16500, exception="worth it"), "YES": ca("ACCEPTANCE")})
+    llm.manager.update({"Approve 16500": ma("APPROVED", note="ok"), "Approve": ma("APPROVED", note="open to more")})
+    eng.upload("a.xlsx", workbook(CREATORS[:1], invites(1)))
+    creator_reply(eng, mail, clock, "INV-001", "17k is 17000")             # -> counter at 14000
+    creator_reply(eng, mail, clock, "INV-001", "SPECIAL more please")      # no figure -> ask final figure
+    creator_reply(eng, mail, clock, "INV-001", "SPECIAL still more")       # still none -> manager, no figure
+    assert inv(eng, "INV-001")["current_status"] == R.PENDING_MANAGER
+    manager_reply(eng, mail, clock, "INV-001", "Approve")                  # in principle -> ask the creator
+    i = inv(eng, "INV-001")
+    assert i["current_status"] == R.COUNTERED and "asked the creator" in i["manager_note"]
+    assert mail.last_to("riya@creators.test")["body"].startswith("Hi Riya,\n\n[ask_exact_figure_after_manager]")
+    creator_reply(eng, mail, clock, "INV-001", "EXACT 16,500 is my fee")   # her figure -> back to the manager
+    i = inv(eng, "INV-001")
+    assert i["current_status"] == R.PENDING_MANAGER
+    last_esc = [m for m in mail.outbox if m["subject"] == "ESCALATION [INV-001]"][-1]
+    assert "16,500" in last_esc["body"] or "16500" in last_esc["body"]
+    manager_reply(eng, mail, clock, "INV-001", "Approve 16500")
+    assert inv(eng, "INV-001")["current_offer"] == 16500
+    creator_reply(eng, mail, clock, "INV-001", "YES")
+    i = inv(eng, "INV-001")
+    assert i["current_status"] == R.CONFIRMED and i["agreed_fee"] == 16500
+
+
+
+def test_reviewer_bugs_closed_invitation_autoreply_and_outage(env):
+    eng, mail, llm, clock = env
+    llm.creator.update({"A16": ca("NEGOTIATION", fee=16000), "A15": ca("NEGOTIATION", fee=15000),
+                        "NO": ca("DECLINED")})
+    llm.manager["GO"] = ma("APPROVED", note="ok")
+    eng.upload("r.xlsx", workbook(CREATORS[:2], invites(2)))
+    # 1: creator withdraws while the manager decides -> a later manager approval must not revive it
+    creator_reply(eng, mail, clock, "INV-001", "A16 my fee 16000")
+    creator_reply(eng, mail, clock, "INV-001", "A15 final 15000")
+    assert inv(eng, "INV-001")["current_status"] == R.PENDING_MANAGER
+    creator_reply(eng, mail, clock, "INV-001", "NO thanks, I'll pass")
+    assert inv(eng, "INV-001")["current_status"] == R.DECLINED
+    assert eng.db.val("SELECT count(*) FROM escalations WHERE status<>'RESOLVED'") == 0
+    n = len(mail.outbox)
+    manager_reply(eng, mail, clock, "INV-001", "GO approve")
+    assert inv(eng, "INV-001")["current_status"] == R.DECLINED and len(mail.outbox) == n
+    # 2: an out-of-office reply doesn't switch off the reminder
+    i2 = inv(eng, "INV-002")
+    eng.handle_inbound(mail.reply(sender=i2["creator_email"], thread_id=i2["gmail_thread_id"], subject="Auto",
+                                  body="I'm out of office", auto=True))
+    clock.advance(46)
+    assert eng.tick()["reminders"] == 1
+    # 6: Gmail outage: the queued email waits and is not marked failed
+    from gmail_oauth.errors import GmailReconnectRequired
+
+    def down(**kw):
+        raise GmailReconnectRequired("token expired")
+    real = mail.send
+    mail.send = down
+    eng._queue_raw(batch_id=i2["batch_id"], invitation_pk=i2["id"], to=i2["manager_email"], role="manager",
+                   purpose="test_outage", subject="ESCALATION [INV-002]", body="x" * 50, by="template", key="outage1")
+    for _ in range(7):
+        eng.dispatch()
+    row = eng.db.one("SELECT delivery, attempts FROM email_messages WHERE idempotency_key='outage1'")
+    assert row["delivery"] == "queued" and row["attempts"] == 0
+    mail.send = real
+    eng.dispatch()
+    assert eng.db.val("SELECT delivery FROM email_messages WHERE idempotency_key='outage1'") == "sent"

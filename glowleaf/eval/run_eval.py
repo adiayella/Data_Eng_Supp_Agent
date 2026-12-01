@@ -31,7 +31,10 @@ def creator_state(inv: dict, st: dict) -> R.InviteState:
                          current_offer=st.get("current_offer"), approved_cap=st.get("approved_cap"),
                          max_counter_sent=st.get("max_counter_sent", False),
                          clarification_sent=st.get("clarification_sent", False),
-                         budget_escalated=st.get("budget_escalated", False))
+                         budget_escalated=st.get("budget_escalated", False),
+                         final_ask_sent=st.get("final_ask_sent", False),
+                         asked_after_approval=st.get("asked_after_approval", False),
+                         open_escalation_over_max=st.get("status") == R.PENDING_MANAGER and st.get("budget_escalated", False))
 
 
 def reference_creator(inv: dict, ea: dict) -> CreatorAnalysis:
@@ -49,7 +52,8 @@ def reference_creator(inv: dict, ea: dict) -> CreatorAnalysis:
 def reference_manager(inv: dict, ea: dict) -> ManagerAnalysis:
     return ManagerAnalysis(invite_id=inv["invite_id"], decision=ea["decision"], approved_fee=ea.get("approved_fee"),
                            alternative_terms=ea.get("alternative_terms"), answer_for_creator=ea.get("answer_for_creator"),
-                           note="reference", confidence=ea.get("confidence", 0.95))
+                           note="reference", confidence=ea.get("confidence", 0.95),
+                           ask_creator_for_figure=ea.get("ask_creator_for_figure", False))
 
 
 def history_for(inv: dict, st: dict) -> list[dict]:

@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS {s}.invitations (
     CHECK (agreed_fee IS NULL OR agreed_fee <= GREATEST(max_fee, COALESCE(approved_cap, 0)))
 );
 CREATE INDEX IF NOT EXISTS invitations_thread ON {s}.invitations(gmail_thread_id);
+ALTER TABLE {s}.invitations ADD COLUMN IF NOT EXISTS final_ask_sent BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE {s}.invitations ADD COLUMN IF NOT EXISTS asked_after_approval BOOLEAN NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS {s}.conversation_threads (
     gmail_thread_id TEXT PRIMARY KEY,
     invitation_pk   INTEGER REFERENCES {s}.invitations(id),
@@ -214,8 +216,12 @@ class DB:
     def _conn(self) -> psycopg.Connection:
         c = getattr(self._local, "conn", None)
         if c is None or c.closed:
+            # A silently dropped connection (Wi-Fi change, Neon compute restart) must fail fast instead of
+            # waiting forever: TCP keepalives + a user timeout + a server-side statement timeout.
             c = psycopg.connect(self.url, autocommit=True, row_factory=dict_row, connect_timeout=20,
-                                prepare_threshold=None)
+                                prepare_threshold=None, keepalives=1, keepalives_idle=20, keepalives_interval=5,
+                                keepalives_count=3, tcp_user_timeout=45000,
+                                options="-c statement_timeout=60000 -c idle_in_transaction_session_timeout=120000")
             c.execute(f"SET search_path TO {self.schema}")
             self._local.conn = c
         return c

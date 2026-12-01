@@ -181,7 +181,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
     # ---- status -------------------------------------------------------------------------------------------
     @app.get("/api/status")
     def status():
-        return {"gmail": e.mailer.check(), "gemini": e.llm.status() if hasattr(e.llm, "status") else {},
+        g = e.mailer.check()
+        return {"gmail": {"connected": g.get("connected", False), **({"error": g["error"]} if g.get("error") else {})}, "gemini": e.llm.status() if hasattr(e.llm, "status") else {},
                 "send_mode": e.send_mode(), "worker": worker.last_run, "worker_alive": worker.is_alive(),
                 "push": {"configured": bool(pubsub_topic and push_token), "watch": db.setting("gmail_watch"),
                          "topic": pubsub_topic or None,
@@ -217,7 +218,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
                                  "works. No creator was contacted.\n\nThe Glowleaf Creator Partnerships Team",
                             mode="live")
         db.monitor("gmail_test_send", to=me["email"], message_id=res.message_id)
-        return {"sent": True, "to": me["email"], "message_id": res.message_id}
+        return {"sent": True, "message_id": res.message_id}
 
     @app.post("/api/run-now")
     def run_now():
@@ -284,7 +285,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
             raise HTTPException(404, "not found")
         inv["summary_status"] = summary_status(inv)
         return {"invitation": inv,
-                "messages": db.all("SELECT * FROM email_messages WHERE invitation_pk=%s ORDER BY created_at, id", (pk,)),
+                "messages": db.all("SELECT *, CASE WHEN direction='out' THEN NULL ELSE from_addr END AS from_addr "
+                                   "FROM email_messages WHERE invitation_pk=%s ORDER BY created_at, id", (pk,)),
                 "events": db.all("SELECT * FROM negotiation_events WHERE invitation_pk=%s ORDER BY id", (pk,)),
                 "offers": db.all("SELECT * FROM offers WHERE invitation_pk=%s ORDER BY id", (pk,)),
                 "escalations": db.all("SELECT * FROM escalations WHERE invitation_pk=%s ORDER BY id", (pk,)),
@@ -305,7 +307,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
     @app.get("/api/emails")
     def emails(batch_id: int | None = None, limit: int = 100):
         bid = batch_id or latest_batch_id()
-        return db.all("SELECT m.*, i.invite_id, i.creator_name FROM email_messages m LEFT JOIN invitations i ON "
+        return db.all("SELECT m.*, CASE WHEN m.direction='out' THEN NULL ELSE m.from_addr END AS from_addr, "
+                      "i.invite_id, i.creator_name FROM email_messages m LEFT JOIN invitations i ON "
                       "i.id=m.invitation_pk WHERE m.batch_id=%s ORDER BY m.created_at DESC, m.id DESC LIMIT %s",
                       (bid, min(limit, 500))) if bid else []
 
@@ -395,6 +398,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
         b = db.one("SELECT * FROM batches WHERE id=%s", (bid,))
         if not b:
             raise HTTPException(404, "not found")
+        if b["status"] != "ACTIVE":
+            raise HTTPException(400, f"Upload #{bid} is {b['status'].lower()}; there is no summary to send")
         return {"sent": e.maybe_send_summary(b, force=True)}
 
     # ---- do-not-contact list ---------------------------------------------------------------------------------

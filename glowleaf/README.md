@@ -48,10 +48,23 @@ glowleaf/
   manager. Manager **rejects** → polite no ("Manager-level rejection"). Manager **approves** or names a figure → that
   figure is offered and recorded as a manager override ("Manager-level acceptance"); the creator still has to say yes.
   The system itself never offers above max_fee (`guard_fee` raises, and a DB check constraint backs it up).
-* Once our maximum has been offered, any pushback on value goes to the manager as an `EXCEPTION_REQUEST`
-  escalation, whether explicit ("I'm a special case, your manager will agree") or implied ("that undervalues my
-  work", "my reels outperform", "too low for me"). Gemini flags the claim; the rule acts on it. Before the maximum is
-  offered, the normal counteroffer applies. A plain "no thanks" is still a polite close.
+* **The amount loop.** Each creator email is checked against the current state:
+  1. They name a figure ≤ max → we offer exactly that back; deal only on their explicit yes.
+  2. They name a figure > max (first time) → one counteroffer at max.
+  3. After our max: they push back on value (explicitly — "I'm special", "your manager will agree" — or implicitly —
+     "undervalues my work", "too low for me"):
+     - with a figure above max → `ESCALATION [INV-xxx]` to the manager with that figure and their reasoning;
+     - without a figure → we ask them **once** for their final fee; their answer goes to the manager (or, if it's
+       within max, is simply offered back); if they still give no figure, the manager gets it without one.
+  4. While the manager decides: a new figure within max → offered back, escalation withdrawn, manager told no
+     decision is needed; a new figure above max → the escalation is updated and the manager gets a short update.
+  5. Manager approves (with or without a figure, using the creator's figure if they gave one) → that fee is offered,
+     deal on the creator's explicit yes. Approve with no figure anywhere → we ask the manager for the figure.
+     Reject → polite no. After a manager decision, asking above the approved figure → polite no.
+  A plain "no thanks" at any point is a polite close.
+* **Addresses are always from the upload.** Emails are sent *from* the connected Gmail; every *to* address comes from
+  the workbook row: the invitation's creator email, and that invitation's own `manager_email` for escalations (the
+  summary goes to each manager for their invitations).
 * Exclusivity, ad/usage rights, payment terms, deliverable/deadline changes and questions the brief can't answer are
   **neither agreed nor refused**: the creator hears "checking with the team", the manager gets `ESCALATION [INV-xxx]`.
 * Unclear reply → **one** clarification; still unclear → DECLINED.

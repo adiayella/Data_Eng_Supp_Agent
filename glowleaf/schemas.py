@@ -80,6 +80,8 @@ class ManagerAnalysis(BaseModel):
     approved_fee: int | None = Field(None, description="Fee in rupees the manager names, if any")
     alternative_terms: str | None = Field(None, description="The manager's alternative terms in plain words")
     answer_for_creator: str | None = Field(None, description="Information the manager gives that the creator asked for")
+    ask_creator_for_figure: bool = Field(False, description="True if the manager tells us to ask the creator how much "
+                                                            "they want / to get their figure first")
     note: str = Field(description="One-line summary of the manager's decision, for the record")
     confidence: float = Field(ge=0, le=1)
     ambiguity: str | None = None

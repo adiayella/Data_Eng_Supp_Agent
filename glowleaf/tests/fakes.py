@@ -20,9 +20,11 @@ def ca(intent: str, *, fee=None, accepted=None, requests=(), question=None, answ
                            claims_exception=bool(exception), exception_reason=exception)
 
 
-def ma(decision: str, *, fee=None, terms=None, answer=None, note="decided", confidence=0.95) -> ManagerAnalysis:
+def ma(decision: str, *, fee=None, terms=None, answer=None, note="decided", confidence=0.95,
+       ask_creator=False) -> ManagerAnalysis:
     return ManagerAnalysis(invite_id="?", decision=ManagerDecisionKind(decision), approved_fee=fee,
-                           alternative_terms=terms, answer_for_creator=answer, note=note, confidence=confidence)
+                           alternative_terms=terms, answer_for_creator=answer, note=note, confidence=confidence,
+                           ask_creator_for_figure=ask_creator)
 
 
 class FakeLLM:
