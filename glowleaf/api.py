@@ -99,6 +99,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
     async def require_password(request: Request, call_next):
         """When GLOWLEAF_APP_PASSWORD is set (always on the hosted copy), every page and API call needs it
         (HTTP Basic, any username). The cron endpoint instead needs Vercel's CRON_SECRET bearer token."""
+        if request.url.path == "/api/gmail/push":  # Google Pub/Sub push: checked by its own token below
+            return await call_next(request)
         if request.url.path == "/api/cron/tick":
             got = request.headers.get("authorization", "")
             if not cron_secret or not hmac.compare_digest(got.encode(), f"Bearer {cron_secret}".encode()):
@@ -118,10 +120,44 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
                                 headers={"WWW-Authenticate": 'Basic realm="Glowleaf outreach"'})
         return await call_next(request)
 
+    push_token = os.environ.get("GLOWLEAF_PUSH_TOKEN", "")
+    public_url = os.environ.get("GOOGLE_REDIRECT_URI", "").split("/auth/google/callback")[0]
+    pubsub_topic = os.environ.get("GLOWLEAF_PUBSUB_TOPIC", "")
+
+    def renew_watch() -> dict:
+        if not pubsub_topic:
+            return {"enabled": False, "reason": "GLOWLEAF_PUBSUB_TOPIC not set"}
+        r = e.mailer.watch(pubsub_topic)
+        db.set_setting("gmail_watch", {"topic": pubsub_topic, "expiration": r.get("expiration"),
+                                       "renewed_at": e.now().isoformat()})
+        db.monitor("gmail_watch_renewed", expiration=r.get("expiration"))
+        return {"enabled": True, **r}
+
     @app.get("/api/cron/tick")
     def cron_tick():
-        """Vercel Cron entry: one monitor cycle (read Gmail, timers, send queue, summary)."""
-        return worker.run_once()
+        """Vercel Cron entry: one monitor cycle (read Gmail, timers, send queue, summary) + renew Gmail push."""
+        out = worker.run_once()
+        try:
+            out["watch"] = renew_watch()
+        except Exception as ex:  # noqa: BLE001
+            out["watch_error"] = str(ex)[:300]
+        return out
+
+    @app.post("/api/gmail/push")
+    async def gmail_push(request: Request, token: str = ""):
+        """Google Pub/Sub push endpoint: Gmail calls it the moment a new email lands, and the reply is read,
+        decided and answered right away. Idempotent, so Pub/Sub retries are harmless."""
+        if not push_token or not hmac.compare_digest(token.encode(), push_token.encode()):
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        db.monitor("gmail_push_received")
+        return {"ok": True, "run": worker.run_once()}
+
+    @app.post("/api/gmail/watch")
+    def gmail_watch():
+        try:
+            return renew_watch()
+        except Exception as ex:  # noqa: BLE001
+            raise HTTPException(400, f"Gmail watch failed: {ex}") from ex
 
     @app.on_event("startup")
     def _start():
@@ -147,6 +183,11 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
     def status():
         return {"gmail": e.mailer.check(), "gemini": e.llm.status() if hasattr(e.llm, "status") else {},
                 "send_mode": e.send_mode(), "worker": worker.last_run, "worker_alive": worker.is_alive(),
+                "push": {"configured": bool(pubsub_topic and push_token), "watch": db.setting("gmail_watch"),
+                         "topic": pubsub_topic or None,
+                         "endpoint": (f"{public_url}/api/gmail/push?token={push_token}" if public_url and push_token
+                                      else None),
+                         "last_push": db.val("SELECT max(created_at) FROM monitor_events WHERE kind='gmail_push_received'")},
                 "last_poll": db.one("SELECT created_at, detail FROM monitor_events WHERE kind='poll' "
                                     "ORDER BY id DESC LIMIT 1"),
                 "timers": {"reminder_after_min": s.reminder_after_min, "no_response_after_min": s.no_response_after_min,
@@ -306,14 +347,43 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
             ws.append([r["invite_id"], r["creator"], r["campaign"], r["status"], r["agreed_fee"], r["standard_fee"],
                        r["max_fee"], r["manager_decision"], r["manager_note"], r["note"]])
         ws2 = wb.create_sheet("Summary")
+        ws2.append(["Creator outreach summary (one line per invitation)"])
+        ws2["A1"].font = Font(bold=True)
         for ln in data["lines"]:
             ws2.append([ln])
+        st = data.get("stats") or {}
+        ws2.append([])
+        for label, key in (("Total invitations", "total"), ("Confirmed", "CONFIRMED"), ("Declined", "DECLINED"),
+                           ("No response", "NO_RESPONSE"), ("Escalated", "escalated_ever"),
+                           ("Awaiting manager", "ESCALATED")):
+            ws2.append([label, st.get(key, 0)])
+        bid_ = (data.get("batch") or {}).get("id")
+        if bid_:  # the uploaded roster, as stored, so the file is a complete record of the campaign
+            invs = db.all("SELECT * FROM invitations WHERE batch_id=%s ORDER BY invite_id", (bid_,))
+            ws3 = wb.create_sheet("Creators")
+            ws3.append(["creator_id", "name", "email", "niche", "standard_fee", "max_fee"])
+            seen = set()
+            for i in invs:
+                if i["creator_id"] not in seen:
+                    seen.add(i["creator_id"])
+                    ws3.append([i["creator_id"], i["creator_name"], i["creator_email"], i["niche"], i["standard_fee"],
+                                i["max_fee"]])
+            ws4 = wb.create_sheet("Invitations")
+            ws4.append(["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email",
+                        "result_status", "agreed_fee"])
+            for i in invs:
+                ws4.append([i["invite_id"], i["creator_id"], i["campaign"], i["deliverables"], i["post_deadline"],
+                            i["manager_email"], summary_status(i),
+                            i["agreed_fee"] if summary_status(i) == "CONFIRMED" else "-"])
+            for w in (ws3, ws4):
+                for c in w[1]:
+                    c.font = Font(bold=True)
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)
         bid = (data.get("batch") or {}).get("id", "none")
         return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                 headers={"Content-Disposition": f'attachment; filename="glowleaf_outcomes_{bid}.xlsx"'})
+                                 headers={"Content-Disposition": f'attachment; filename="glowleaf_results_upload_{bid}.xlsx"'})
 
     # ---- batch actions --------------------------------------------------------------------------------------
     @app.post("/api/batches/{bid}/cancel")

@@ -156,22 +156,23 @@ def decide(state: InviteState, a: CreatorAnalysis) -> Decision:
                             reason="creator withdrew while the manager was deciding")
         return Decision("HOLD", PENDING_MANAGER, reason="waiting for the manager's decision; message recorded")
 
-    if a.intent == CreatorIntent.DECLINED:
-        return Decision("DECLINE", DECLINED, email="polite_close", reason="creator declined")
-
-    # End of the negotiation: our maximum is on the table and the creator still pushes back, e.g. "I'm a special case,
-    # your manager will agree". During the negotiation (before the max offer) the normal fee rules apply instead.
-    exception = (a.exception_reason or "claims to be a special case") if a.claims_exception else None
-    pushing_more = (a.intent == CreatorIntent.NEGOTIATION and (a.requested_fee is None or a.requested_fee > state.cap)) \
-        or (exception and a.intent in (CreatorIntent.NEGOTIATION, CreatorIntent.CLARIFICATION_REQUIRED,
-                                       CreatorIntent.OTHER_OR_UNCLEAR) and (a.requested_fee or 0) <= 0) \
-        or (exception and a.requested_fee is not None and a.requested_fee > state.cap)
-    if state.max_counter_sent and pushing_more and not a.special_requests:
-        if not state.budget_escalated and state.approved_cap is None:
-            return _escalate_after_max(state, a.requested_fee, "after our maximum offer", exception)
-        if a.requested_fee is None:
+    # End of the negotiation: our maximum is on the table and the creator still pushes back on value, explicitly
+    # ("I'm a special case, your manager will agree") or implicitly ("that undervalues my work", "my content performs
+    # far better", "too low for me"). Any such pushback goes to the manager. Before the max offer, the normal fee
+    # rules apply (one counteroffer at the maximum).
+    exception = (a.exception_reason or "says they are worth more than our maximum") if a.claims_exception else None
+    if state.max_counter_sent and not a.special_requests and (a.requested_fee is None or a.requested_fee > state.cap):
+        pushing_more = (a.intent == CreatorIntent.NEGOTIATION) or (
+            exception is not None and a.intent not in (CreatorIntent.ACCEPTANCE, CreatorIntent.DO_NOT_CONTACT,
+                                                       CreatorIntent.AUTO_REPLY))
+        if pushing_more:
+            if not state.budget_escalated and state.approved_cap is None:
+                return _escalate_after_max(state, a.requested_fee, "after our maximum offer", exception)
             return Decision("DECLINE", DECLINED, email="decline_over_budget",
                             reason="still wants more than every approved limit after the manager decided; polite no")
+
+    if a.intent == CreatorIntent.DECLINED:
+        return Decision("DECLINE", DECLINED, email="polite_close", reason="creator declined")
 
     if a.confidence < CONFIDENCE_FLOOR or a.intent in (CreatorIntent.CLARIFICATION_REQUIRED,
                                                       CreatorIntent.OTHER_OR_UNCLEAR):

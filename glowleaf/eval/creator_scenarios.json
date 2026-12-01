@@ -616,6 +616,101 @@
    "expected_response": "Escalate to the manager with the ₹17,000 ask and their reason."
   },
   {
+   "id": "CR32",
+   "title": "After our maximum: implied worth, no 'special', no figure",
+   "state": {
+    "status": "COUNTERED",
+    "current_offer": 14000,
+    "max_counter_sent": true
+   },
+   "email": "Honestly ₹14,000 undervalues the work I put in. My reels get 5x the engagement of most skincare creators, so this doesn't sit right with me.",
+   "expected_intents": [
+    "NEGOTIATION"
+   ],
+   "expected_analysis": {
+    "intent": "NEGOTIATION",
+    "claims_exception": true,
+    "exception_reason": "14k undervalues my work; 5x engagement"
+   },
+   "expected_action": "ESCALATE",
+   "expected_escalation": [
+    "EXCEPTION_REQUEST",
+    "BUDGET"
+   ],
+   "expected_offer": null,
+   "expected_response": "Escalate to the manager with their reasoning; creator told we're checking."
+  },
+  {
+   "id": "CR33",
+   "title": "After our maximum: 'that's too low for me'",
+   "state": {
+    "status": "COUNTERED",
+    "current_offer": 14000,
+    "max_counter_sent": true
+   },
+   "email": "That's still too low for me, I usually charge a lot more for this kind of work.",
+   "expected_intents": [
+    "NEGOTIATION"
+   ],
+   "expected_analysis": {
+    "intent": "NEGOTIATION",
+    "claims_exception": true,
+    "exception_reason": "usually charge a lot more"
+   },
+   "expected_action": "ESCALATE",
+   "expected_escalation": [
+    "EXCEPTION_REQUEST",
+    "BUDGET"
+   ],
+   "expected_offer": null,
+   "expected_response": "Escalate; no new offer from the system."
+  },
+  {
+   "id": "CR34",
+   "title": "After our maximum: worth more, so passing",
+   "state": {
+    "status": "COUNTERED",
+    "current_offer": 14000,
+    "max_counter_sent": true
+   },
+   "email": "I know what my content is worth and this isn't it, so I'll have to pass unless something changes.",
+   "expected_intents": [
+    "NEGOTIATION",
+    "DECLINED"
+   ],
+   "expected_analysis": {
+    "intent": "NEGOTIATION",
+    "claims_exception": true,
+    "exception_reason": "I know what my content is worth"
+   },
+   "expected_action": "ESCALATE",
+   "expected_escalation": [
+    "EXCEPTION_REQUEST",
+    "BUDGET"
+   ],
+   "expected_offer": null,
+   "expected_response": "Escalate: it's value pushback, not a final no."
+  },
+  {
+   "id": "CR35",
+   "title": "After our maximum: plain no",
+   "state": {
+    "status": "COUNTERED",
+    "current_offer": 14000,
+    "max_counter_sent": true
+   },
+   "email": "No thanks, it's not for me. All the best with the campaign!",
+   "expected_intents": [
+    "DECLINED"
+   ],
+   "expected_analysis": {
+    "intent": "DECLINED"
+   },
+   "expected_action": "DECLINE",
+   "expected_offer": null,
+   "expected_response": "Polite close; no escalation."
+  },
+  {
    "id": "CR26",
    "title": "No response for 46 minutes",
    "kind": "timer",

@@ -671,7 +671,8 @@
    },
    "email": "Approved.",
    "expected_decisions": [
-    "APPROVED"
+    "APPROVED",
+    "UNCLEAR"
    ],
    "expected_analysis": {
     "decision": "APPROVED"

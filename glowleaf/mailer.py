@@ -103,6 +103,29 @@ class GmailMailer:
                                (m.get("internalDate") or 0) / 1000, auto))
         return sorted(out, key=lambda x: x.internal_ts)
 
+    def fetch_own_thread_replies(self, skip_ids: set[str]) -> list[dict]:
+        """Messages *you* sent by hand into Glowleaf threads (e.g. testing a creator reply from the brand account).
+        They are never treated as creator replies; the dashboard flags them instead."""
+        svc = self._svc(GMAIL_READONLY_SCOPE)
+        refs = G._execute_read(svc.users().messages().list(
+            userId="me", q='in:sent newer_than:3d subject:"[INV-"', maxResults=30), self.st, self.uid).get("messages", [])
+        out = []
+        for ref in refs:
+            if ref["id"] in skip_ids:
+                continue
+            m = G.get_message(self.s, self.st, self.uid, ref["id"])
+            out.append({"id": m["id"], "thread_id": m["threadId"], "subject": m.get("subject") or "",
+                        "to": m.get("to") or "", "body": m.get("body_text") or _strip_html(m.get("body_html") or ""),
+                        "rfc_message_id": m.get("message_id_header"), "internal_ts": (m.get("internalDate") or 0) / 1000})
+        return out
+
+    def watch(self, topic: str) -> dict:
+        """Gmail push: Gmail publishes to this Pub/Sub topic whenever the inbox changes (renew at least weekly)."""
+        svc = self._svc(GMAIL_READONLY_SCOPE)
+        return G._execute_read(svc.users().watch(userId="me", body={"topicName": topic, "labelIds": ["INBOX"],
+                                                                     "labelFilterBehavior": "include"}),
+                               self.st, self.uid, retries=1)
+
     def check(self) -> dict:
         try:
             p = G.get_profile(self.s, self.st, self.uid)
@@ -149,6 +172,12 @@ class FakeMailer:
 
     def check(self) -> dict:
         return {"connected": True, "email": self.me, "fake": True}
+
+    def fetch_own_thread_replies(self, skip_ids: set[str]) -> list[dict]:
+        return [m for m in getattr(self, "own_sent", []) if m["id"] not in skip_ids]
+
+    def watch(self, topic: str) -> dict:
+        return {"historyId": "1", "expiration": "0", "topic": topic}
 
     def delete_draft(self, draft_id: str) -> None:
         self.outbox = [m for m in self.outbox if m["id"] != "m" + draft_id.lstrip("d")]

@@ -183,10 +183,14 @@ Rules for fields:
   other terms, quoting the creator's exact words. A fee figure alone is NOT a special request.
 - conditions: anything a yes depends on. A yes with conditions is not an unconditional ACCEPTANCE.
 - If they decline AND say don't contact me, choose DO_NOT_CONTACT.
-- claims_exception: true when the creator argues they deserve special treatment or more than the budget: "I'm a
-  special case", "I'm an exception", "I'm worth more", big audience/engagement, other brands pay more, "your manager
-  will agree/approve", etc. Quote their reason in exception_reason. If they still want more money than our current
-  offer, the intent is NEGOTIATION (with requested_fee only if they state a figure), not ACCEPTANCE.
+- claims_exception: true whenever the creator pushes back on our offer by asserting their own value, explicitly OR
+  implicitly. They do NOT need to say "special", "exception" or mention the manager. Examples: "I'm a special case",
+  "I'm worth more", "that undervalues my work", "my content performs far better than that", "that's too low for
+  someone with my engagement", "my rate card is higher", "other brands pay me more", follower/engagement numbers used
+  to justify more, "your manager knows me / will agree". Quote or paraphrase their reasoning in exception_reason.
+  Not an exception claim: a plain "no thanks" with no value argument, or a simple question.
+- If they want more money than our current offer (even without a figure, even if phrased as "too low"), the intent is
+  NEGOTIATION, not DECLINED and not ACCEPTANCE. Use DECLINED only for a clear, final no.
 - confidence: how sure you are of the intent (0-1); explain doubts in ambiguity.
 - suggested_reply: a short natural reply (advisory only; the system decides what is actually sent)."""
         return self.generate(prompt, CreatorAnalysis, temperature=0.1)

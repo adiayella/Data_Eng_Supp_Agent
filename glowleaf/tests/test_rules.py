@@ -204,3 +204,21 @@ def test_manager_on_exception_without_figure():
     assert d.action == "PROPOSE_FEE" and d.offer == 16000 and "Manager-level acceptance" in d.manager_note
     d = R.decide_after_manager(s, esc, ma("REJECTED"), None)
     assert d.status == R.DECLINED and d.manager_note.startswith("Manager-level rejection")
+
+
+def test_implicit_worth_claim_after_max_goes_to_manager():
+    d = R.decide(st(**COUNTERED_STATE), ca("NEGOTIATION", exception="14k undervalues my work; my reels do 5x"))
+    assert d.action == "ESCALATE" and d.escalation["kind"] == "EXCEPTION_REQUEST"
+
+
+def test_too_low_without_words_special_after_max_goes_to_manager():
+    assert R.decide(st(**COUNTERED_STATE), ca("NEGOTIATION")).action == "ESCALATE"
+
+
+def test_worth_more_so_i_pass_after_max_goes_to_manager():
+    d = R.decide(st(**COUNTERED_STATE), ca("DECLINED", exception="I'm worth more than this"))
+    assert d.action == "ESCALATE"
+
+
+def test_plain_no_after_max_is_declined():
+    assert R.decide(st(**COUNTERED_STATE), ca("DECLINED")).action == "DECLINE"

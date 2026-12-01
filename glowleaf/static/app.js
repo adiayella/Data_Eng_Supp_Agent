@@ -102,6 +102,8 @@ async function renderDashboard() {
   const b = o.batch;
   $("#batchCard").innerHTML = b ? `<div class="batchcard"><h4>${esc(b.filename || "Roster")}</h4><p>Uploaded ${when(b.uploaded_at)} · ${esc(b.status.replace("_", " ").toLowerCase())}</p><p>${b.summary_sent_at ? `Summary sent ${when(b.summary_sent_at)}` : `Summary due by ${when(b.summary_deadline)}`}</p><div class="big">${c.confirmed}/${c.total}</div><p>collaborations confirmed</p></div>` : `<div class="empty">Upload a roster to start a campaign.</div>`;
 
+  $("#dashXlsx").href = o.batch ? `/api/report.xlsx?batch_id=${o.batch.id}` : "/api/report.xlsx";
+  state.batchForSummary = o.batch?.id;
   const s = state.status;
   if (s) {
     const lr = s.worker || {};
@@ -207,6 +209,20 @@ async function previewEmail(id) {
   renderEmails();
 }
 window.previewEmail = previewEmail;
+// Results for the manager, exactly in the brief's format: one line per invitation, "INV-001 | CONFIRMED | 12000".
+async function openManagerSummary() {
+  const r = await api(`/api/report${state.batchForSummary ? "?batch_id=" + state.batchForSummary : ""}`), s = r.stats || {};
+  const text = r.lines.join("\n");
+  const counts = [["Total invitations", s.total], ["Confirmed", s.CONFIRMED], ["Declined", s.DECLINED], ["No response", s.NO_RESPONSE], ["Escalated", s.escalated_ever]];
+  $("#drawer").innerHTML = `<div class="row"><h2>Creator outreach summary</h2><button class="btn ghost small" style="margin-left:auto" onclick="closeDrawer()">Close</button></div>
+    <p class="muted">${esc(r.batch?.filename || "")} · upload #${esc(r.batch?.id ?? "")} · ${r.batch?.summary_sent_at ? "emailed to the manager " + when(r.batch.summary_sent_at) : "not emailed yet (goes out when every invitation is settled, or at the 2-hour mark)"}</p>
+    <div class="glass" style="background:#fff"><pre class="mono" style="margin:0;font-size:15px;line-height:1.9">${esc(text) || "No invitations yet."}</pre></div>
+    <div class="row" style="margin:14px 0"><button class="btn small" id="copySummary">Copy</button><a class="btn ghost small" download="creator_outreach_summary.txt" href="data:text/plain;charset=utf-8,${encodeURIComponent(text)}">Download .txt</a><a class="btn ghost small" href="/api/report.xlsx${r.batch ? "?batch_id=" + r.batch.id : ""}">Download Excel</a></div>
+    <table>${counts.map(([l, v]) => `<tr><td>${l}</td><td><b>${v || 0}</b></td></tr>`).join("")}</table>`;
+  $("#copySummary").onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) { toast("Copy failed; select the text instead"); } };
+  $("#drawer").classList.add("open"); $("#drawerBg").classList.add("open");
+}
+$("#mgrSummaryBtn").onclick = openManagerSummary;
 
 // ---- reports ------------------------------------------------------------------------------------------------
 async function renderReports() {
@@ -236,8 +252,13 @@ async function renderSettings() {
     try { const r = await api("/api/gmail/test-send", { method: "POST" }); toast(`Test email sent to ${r.to}. Check your inbox.`); } catch (e) { toast(e.message); }
     ts.disabled = false;
   };
+  const p = s.push || {};
+  $("#sendBox").dataset.push = "";
+  const pushHtml = `<p><b>Instant updates (Gmail push)</b>: ${p.configured ? (p.watch ? `on · renewed ${when(p.watch.renewed_at)}${p.last_push ? ` · last push ${ago(p.last_push)}` : ""}` : "configured, not started") : "not set up (see README: Gmail push)"}</p>${p.configured && !p.watch ? `<div class="alert warn" style="font-size:13px">One-time Google Cloud setup (project of your OAuth client):<ol style="margin:6px 0 0;padding-left:20px"><li>Enable the <b>Cloud Pub/Sub API</b>.</li><li>Create topic <span class="mono">${esc((p.topic || "").split("/").pop())}</span>.</li><li>On the topic, add principal <span class="mono">gmail-api-push@system.gserviceaccount.com</span> with role <b>Pub/Sub Publisher</b>.</li><li>Create a <b>Push</b> subscription on it, acknowledgement deadline <b>300 s</b>, endpoint:<br><input class="txt mono" style="width:100%;margin-top:4px" readonly value="${esc(p.endpoint || "")}" onclick="this.select()"></li><li>Click <b>Start instant updates</b> below.</li></ol></div>` : ""}${p.configured ? `<button class="btn ghost small" id="watchBtn">${p.watch ? "Renew" : "Start"} instant updates</button>` : ""}`;
   const t = s.timers || {};
-  $("#sendBox").innerHTML = `<p>Mode: <b>${s.send_mode === "live" ? "Live sending" : "Draft mode (Gmail drafts only)"}</b></p><p class="muted">Reminder after ${t.reminder_after_min} min of silence; marked no response ${t.no_response_after_min} min after the reminder; summary by ${t.summary_deadline_min} min after upload (or earlier once everything is settled). Change these with GLOWLEAF_* settings in .env.</p>${s.uncertain_sends ? `<div class="alert warn">${s.uncertain_sends} email(s) may or may not have been sent (the app stopped mid-send). Check Gmail Sent; they are never re-sent automatically.</div>` : ""}${s.failed_sends ? `<div class="alert err">${s.failed_sends} email(s) failed to send. See the Emails view.</div>` : ""}`;
+  $("#sendBox").innerHTML = pushHtml + `<p>Mode: <b>${s.send_mode === "live" ? "Live sending" : "Draft mode (Gmail drafts only)"}</b></p><p class="muted">Reminder after ${t.reminder_after_min} min of silence; marked no response ${t.no_response_after_min} min after the reminder; summary by ${t.summary_deadline_min} min after upload (or earlier once everything is settled). Change these with GLOWLEAF_* settings in .env.</p>${s.uncertain_sends ? `<div class="alert warn">${s.uncertain_sends} email(s) may or may not have been sent (the app stopped mid-send). Check Gmail Sent; they are never re-sent automatically.</div>` : ""}${s.failed_sends ? `<div class="alert err">${s.failed_sends} email(s) failed to send. See the Emails view.</div>` : ""}`;
+  const wb = $("#watchBtn");
+  if (wb) wb.onclick = async () => { wb.disabled = true; try { await api("/api/gmail/watch", { method: "POST" }); toast("Instant updates on"); await loadStatus(); renderSettings(); } catch (e) { toast(e.message); } wb.disabled = false; };
   const rows = await api("/api/dnc");
   $("#dncTable").innerHTML = `<tr><th>Email</th><th>Name</th><th>Reason</th><th>Source</th><th>Since</th><th></th></tr>` + (rows.length ? rows.map((r) => `<tr><td>${esc(r.email)}</td><td>${esc(r.name || "")}</td><td>${esc(r.reason)}</td><td>${esc(r.source)}</td><td>${when(r.created_at)}</td><td><button class="btn ghost small" onclick="dncRemove('${esc(r.email)}')">Remove</button></td></tr>`).join("") : `<tr><td colspan="6" class="empty">Nobody on the list.</td></tr>`);
 }
@@ -253,9 +274,13 @@ window.dncRemove = async (email) => { if (!confirm(`Remove ${email} from the do-
   if (q.get("gmail")) { toast(q.get("gmail") === "connected" ? "Gmail connected. You can send emails now." : `Gmail connection failed: ${q.get("reason") || "unknown"}`); history.replaceState(null, "", "/" + location.hash); }
 }
 route();
-// Hosted (serverless) copy has no background thread: while the dashboard is open it runs the monitor every minute.
+// Hosted (serverless) copy has no background thread: while the dashboard is open it checks Gmail every 20 s
+// (Gmail push, when set up, already handles replies the moment they arrive).
+let checking = false;
 setInterval(async () => {
-  if (document.hidden || !state.status || state.status.worker_alive) return;
-  try { await api("/api/run-now", { method: "POST" }); } catch (e) { /* next minute */ }
-}, 60000);
+  if (checking || document.hidden || !state.status || state.status.worker_alive) return;
+  checking = true;
+  try { const r = await api("/api/run-now", { method: "POST" }); if (r.poll?.processed) refresh(); } catch (e) { /* next round */ }
+  checking = false;
+}, 20000);
 setInterval(() => { if (!document.hidden && !$("#drawer").classList.contains("open")) refresh(); }, 20000);

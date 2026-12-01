@@ -280,3 +280,80 @@ def test_special_case_after_max_offer_goes_to_manager(env):
     creator_reply(eng, mail, clock, "INV-001", "YES")
     i = inv(eng, "INV-001")
     assert i["current_status"] == R.CONFIRMED and i["agreed_fee"] == 16000 and "Manager-level acceptance" in i["manager_note"]
+
+
+def test_reply_from_own_account_is_flagged_not_processed(env):
+    eng, mail, llm, clock = env
+    eng.set_pilot_mode(False)  # the off switch (env GLOWLEAF_OWN_REPLIES_COUNT=0); default is on
+    llm.creator["20k"] = ca("NEGOTIATION", fee=20000)
+    eng.upload("o.xlsx", workbook(CREATORS[:2], invites(2)))
+    i = inv(eng, "INV-002")
+    mail.own_sent = [{"id": "own1", "thread_id": i["gmail_thread_id"], "subject": "Re: [INV-002] Glowleaf Creator Collaboration",
+                      "to": i["creator_email"], "snippet": "I want 20k"}]
+    out = eng.poll()
+    assert out["own_account_replies"] == 1
+    assert inv(eng, "INV-002")["current_status"] == R.INVITED  # not treated as the creator's answer
+    ev = eng.db.one("SELECT detail FROM monitor_events WHERE kind='own_account_reply'")["detail"]
+    assert ev["invite_id"] == "INV-002" and ev["creator_email"] == "arjun@creators.test"
+    assert eng.poll()["own_account_replies"] == 0  # flagged once
+    # the same words from the creator's own address are understood
+    creator_reply(eng, mail, clock, "INV-002", "20k is what I want, 20K")
+    assert inv(eng, "INV-002")["current_status"] == R.COUNTERED and inv(eng, "INV-002")["current_offer"] == 16000
+
+
+def test_push_endpoint_and_results_workbook(env, monkeypatch):
+    import io
+
+    import openpyxl
+    from fastapi.testclient import TestClient
+
+    from glowleaf.api import create_app
+    eng, mail, llm, clock = env
+    llm.creator["OK"] = ca("ACCEPTANCE")
+    monkeypatch.setenv("GLOWLEAF_PUSH_TOKEN", "tok123")
+    monkeypatch.setenv("GLOWLEAF_PUBSUB_TOPIC", "projects/p/topics/t")
+    monkeypatch.setenv("GLOWLEAF_APP_PASSWORD", "pw")
+    eng.upload("w.xlsx", workbook(CREATORS[:2], invites(2)))
+    i = inv(eng, "INV-001")
+    mail.reply(sender=i["creator_email"], thread_id=i["gmail_thread_id"], subject="Re: x", body="OK")
+    with TestClient(create_app(SETTINGS, engine=eng, start_worker=False)) as c:
+        assert c.post("/api/gmail/push?token=wrong").status_code == 401
+        r = c.post("/api/gmail/push?token=tok123", json={"message": {"data": "e30="}})
+        assert r.status_code == 200 and r.json()["run"]["poll"]["processed"] == 1
+        assert inv(eng, "INV-001")["current_status"] == R.CONFIRMED  # handled by the push, no polling wait
+        assert c.get("/api/report.xlsx").status_code == 401
+        x = c.get("/api/report.xlsx", auth=("manager", "pw"))
+        wb = openpyxl.load_workbook(io.BytesIO(x.content))
+        assert wb.sheetnames == ["Outcomes", "Summary", "Creators", "Invitations"]
+        lines = [r[0] for r in wb["Summary"].iter_rows(values_only=True) if r and r[0]]
+        assert "INV-001 | CONFIRMED | 10000" in lines and "INV-002 | IN_PROGRESS | -" in lines
+        inv_rows = list(wb["Invitations"].iter_rows(values_only=True))
+        assert inv_rows[0][-2:] == ("result_status", "agreed_fee") and inv_rows[1][6] == "CONFIRMED"
+        assert c.post("/api/gmail/watch", auth=("manager", "pw")).json()["enabled"] is True
+
+
+def test_own_account_replies_count_as_creator_and_manager_replies(env):
+    eng, mail, llm, clock = env
+    eng.set_pilot_mode(False)  # the off switch (env GLOWLEAF_OWN_REPLIES_COUNT=0); default is on
+    llm.creator["20k"] = ca("NEGOTIATION", fee=20000)
+    llm.manager["Reject"] = ma("REJECTED", note="no")
+    llm.creator["more"] = ca("NEGOTIATION", exception="I'm worth it")
+    eng.upload("p.xlsx", workbook(CREATORS[:2], invites(2)))
+    i = inv(eng, "INV-002")
+    mail.own_sent = [{"id": "own1", "thread_id": i["gmail_thread_id"], "subject": "Re: [INV-002] x",
+                      "body": "I understand that I want 20k\n\nOn Tue, Dec 1, 2026 at 5:40 PM <brand@x> wrote:\n> Hi"}]
+    eng.poll()
+    assert inv(eng, "INV-002")["current_status"] == R.INVITED  # pilot off: flagged only
+    assert eng.set_pilot_mode(True) == 1                      # the flagged reply is re-queued
+    eng.poll()
+    i = inv(eng, "INV-002")
+    assert i["current_status"] == R.COUNTERED and i["current_offer"] == 16000
+    mail.own_sent.append({"id": "own2", "thread_id": i["gmail_thread_id"], "subject": "Re: x", "body": "more please"})
+    eng.poll()
+    assert inv(eng, "INV-002")["current_status"] == R.PENDING_MANAGER
+    esc = eng.db.one("SELECT gmail_thread_id FROM escalations WHERE invitation_pk=%s", (i["id"],))
+    mail.own_sent.append({"id": "own3", "thread_id": esc["gmail_thread_id"], "subject": "Re: ESCALATION [INV-002]",
+                          "body": "Reject"})
+    eng.poll()  # typed from the brand account in the escalation thread = the manager's decision
+    i = inv(eng, "INV-002")
+    assert i["current_status"] == R.DECLINED and i["manager_note"].startswith("Manager-level rejection")

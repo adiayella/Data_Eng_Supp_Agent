@@ -8,6 +8,7 @@ restart become 'uncertain' and are never re-sent automatically. Every inbound Gm
 from __future__ import annotations
 
 import json
+import os
 import logging
 import re
 import threading
@@ -427,8 +428,62 @@ class Engine:
         for m in msgs:
             r = self.handle_inbound(m)
             out[{"processed": "processed", "ignored": "ignored"}.get(r, "deferred")] += 1
+        try:
+            out["own_account_replies"] = self.flag_own_account_replies(done)
+        except Exception as e:  # noqa: BLE001 — a flagging failure must never block reply handling
+            self.db.monitor("own_reply_check_failed", error=str(e)[:200])
         self.db.monitor("poll", **out)
         return out
+
+    def pilot_mode(self) -> bool:
+        """Replies typed by hand from the brand Gmail into a Glowleaf thread count as the creator's / manager's reply.
+        On by default (GLOWLEAF_OWN_REPLIES_COUNT=0 turns it off for a campaign where that must not happen)."""
+        default = os.environ.get("GLOWLEAF_OWN_REPLIES_COUNT", "1") not in ("0", "false", "no")
+        return bool(self.db.setting("pilot_mode", default))
+
+    def set_pilot_mode(self, on: bool) -> int:
+        """Pilot mode: replies you type by hand from the brand Gmail into a Glowleaf thread count as the creator's
+        (creator thread) or the manager's (escalation thread) reply. Turning it on re-queues replies flagged in the
+        last 2 days so they get processed. Keep it OFF for real campaigns."""
+        self.db.set_setting("pilot_mode", bool(on))
+        self.db.monitor("pilot_mode_changed", on=bool(on))
+        if not on:
+            return 0
+        return self.db.exec("DELETE FROM processed_messages WHERE outcome='flag:own_account_reply' AND "
+                            "processed_at > now() - interval '2 days'")
+
+    def flag_own_account_replies(self, done: set[str]) -> int:
+        """Replies typed into a Glowleaf thread from the brand's own Gmail. Normally they are not the creator's
+        reply, so they're flagged once for the dashboard. In pilot mode they're processed as the creator's
+        (or, in an escalation thread, the manager's) reply."""
+        ours = {r["gmail_message_id"] for r in self.db.all(
+            "SELECT gmail_message_id FROM email_messages WHERE direction='out' AND gmail_message_id IS NOT NULL "
+            "AND created_at > now() - interval '5 days'")}
+        pilot = self.pilot_mode()
+        n = 0
+        for m in self.mailer.fetch_own_thread_replies(done | ours):
+            t = self.db.one("SELECT t.kind, i.invite_id, i.creator_email, i.manager_email, i.id FROM "
+                            "conversation_threads t JOIN invitations i ON i.id=t.invitation_pk WHERE "
+                            "t.gmail_thread_id=%s", (m["thread_id"],))
+            text = _latest_part(m.get("body") or "")
+            if pilot and t and t["kind"] in ("creator", "escalation"):
+                acting_as = t["creator_email"] if t["kind"] == "creator" else t["manager_email"]
+                msg = Inbound(m["id"], m["thread_id"], acting_as, m["subject"], m.get("body") or "",
+                              m.get("rfc_message_id"), None, m.get("internal_ts") or 0)
+                result = self.handle_inbound(msg)
+                self.db.monitor("pilot_reply", invite_id=t["invite_id"], acting_as=t["kind"], result=result,
+                                text=text[:200], message_id=m["id"])
+                n += 1
+                continue
+            outcome = "flag:own_account_reply" if t else "ignored:own_sent_unrelated"
+            self.db.exec("INSERT INTO processed_messages (gmail_message_id, outcome, invitation_pk) VALUES (%s,%s,%s) "
+                         "ON CONFLICT DO NOTHING", (m["id"], outcome, t["id"] if t else None))
+            if t and t["kind"] in ("creator", "escalation"):
+                self.db.monitor("own_account_reply", invite_id=t["invite_id"], thread=t["kind"],
+                                creator_email=t["creator_email"] if t["kind"] == "creator" else t["manager_email"],
+                                subject=m["subject"][:150], snippet=text[:200], message_id=m["id"])
+                n += 1
+        return n
 
     def _route(self, m: Inbound) -> tuple[str, dict | None, dict | None]:
         """-> (role, invitation, escalation). Thread first, then the [INV-xxx] subject tag + sender address."""

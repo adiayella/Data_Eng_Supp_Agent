@@ -48,6 +48,10 @@ glowleaf/
   manager. Manager **rejects** → polite no ("Manager-level rejection"). Manager **approves** or names a figure → that
   figure is offered and recorded as a manager override ("Manager-level acceptance"); the creator still has to say yes.
   The system itself never offers above max_fee (`guard_fee` raises, and a DB check constraint backs it up).
+* Once our maximum has been offered, any pushback on value goes to the manager as an `EXCEPTION_REQUEST`
+  escalation, whether explicit ("I'm a special case, your manager will agree") or implied ("that undervalues my
+  work", "my reels outperform", "too low for me"). Gemini flags the claim; the rule acts on it. Before the maximum is
+  offered, the normal counteroffer applies. A plain "no thanks" is still a polite close.
 * Exclusivity, ad/usage rights, payment terms, deliverable/deadline changes and questions the brief can't answer are
   **neither agreed nor refused**: the creator hears "checking with the team", the manager gets `ESCALATION [INV-xxx]`.
 * Unclear reply → **one** clarification; still unclear → DECLINED.
@@ -83,6 +87,27 @@ above, the manager is asked first; without the manager's explicit approval the a
   because that is the redirect URI registered on the Google OAuth client.
 * **Settings → Send test email** sends one email to the connected account itself.
 * **Sidebar → Enable live sending** switches from Gmail drafts to real sending (drafted invitations go out then).
+
+## Instant updates (Gmail push)
+
+Vercel's Hobby plan allows only a daily cron, so the hosted app is told about new mail by Gmail itself:
+Gmail → Pub/Sub topic → push subscription → `POST /api/gmail/push?token=…` → the reply is read, decided and
+answered immediately. One-time setup in the Google Cloud project of the OAuth client (steps also shown in
+**Settings**, with the exact endpoint): enable Cloud Pub/Sub API; create topic `glowleaf-gmail`; grant
+`gmail-api-push@system.gserviceaccount.com` the *Pub/Sub Publisher* role on it; create a Push subscription
+(ack deadline 300 s) to the endpoint; click **Start instant updates**. The daily cron renews the Gmail watch.
+Without push, the open dashboard checks every 20 s and the Mac copy (if running) every 60 s.
+
+## Results workbook
+
+**Dashboard → Results Excel** (or Reports → Download results) gives one .xlsx per upload: *Outcomes* (status,
+agreed fee, manager decision/notes), *Summary* (the `INV-001 | CONFIRMED | 12000` lines and totals), and the
+uploaded *Creators* and *Invitations* sheets with each invitation's result.
+
+## Replies from your own account
+
+A reply typed into a creator thread from the brand's own Gmail is never treated as the creator's answer (it is your
+own outgoing mail). The dashboard flags it and names the creator address to reply from instead.
 
 ## Safety
 

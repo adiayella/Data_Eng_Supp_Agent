@@ -87,7 +87,7 @@
 
       <div class="grid2b" style="margin-top:18px">
         <div class="glass"><h3>Recent conversations <button class="btn ghost small right" onclick="location.hash='#emails'">See all</button></h3><div class="rlist" id="recent"></div></div>
-        <div class="glass"><h3>Current upload <button class="btn ghost small right" onclick="location.hash='#reports'">Report</button></h3><div id="batchCard"></div></div>
+        <div class="glass"><h3>Current upload <span class="right row"><button class="btn small" id="mgrSummaryBtn">Manager summary</button><a class="btn small" id="dashXlsx" href="/api/report.xlsx">&#8681; Results Excel</a><button class="btn ghost small" onclick="location.hash='#reports'">Report</button></span></h3><div id="batchCard"></div></div>
       </div>
 
       <div class="glass banner" style="margin-top:18px">
@@ -131,7 +131,7 @@
 
     <!-- REPORTS -->
     <section data-view="reports" class="hidden">
-      <div class="glass"><h3>Final report <span class="right row"><select id="repSel"></select><a class="btn ghost small" id="xlsx" href="#">Download Excel</a><button class="btn small" id="sendSummary">Send summary now</button><button class="btn danger small" id="cancelBatch">Cancel upload</button></span></h3>
+      <div class="glass"><h3>Final report <span class="right row"><select id="repSel"></select><a class="btn ghost small" id="xlsx" href="#">Download results (Excel)</a><button class="btn small" id="sendSummary">Send summary now</button><button class="btn danger small" id="cancelBatch">Cancel upload</button></span></h3>
         <div id="repStats" class="chips" style="margin-bottom:16px"></div>
         <div class="grid2b">
           <div><h4 style="margin:0 0 8px">Invitation-wise outcomes (summary format)</h4><pre class="mono glass" id="repLines" style="margin:0;padding:14px"></pre></div>
