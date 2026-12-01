@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Glowleaf inbox monitor: checks Gmail every 60 s, always on while this Mac is awake.
+     Install:  glowleaf/deploy/install_monitor.sh     Remove: launchctl bootout gui/$(id -u)/com.glowleaf.monitor -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.glowleaf.monitor</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__REPO__/.venv/bin/python</string>
+    <string>-m</string>
+    <string>glowleaf.worker</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key>
+  <dict><key>GLOWLEAF_POLL_INTERVAL_S</key><string>60</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/glowleaf-monitor.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/glowleaf-monitor.log</string>
+</dict>
+</plist>

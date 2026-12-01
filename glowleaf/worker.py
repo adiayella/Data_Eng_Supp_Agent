@@ -23,7 +23,7 @@ class Worker(threading.Thread):
         self.last_run: dict = {}
 
     def lease(self) -> bool:
-        ttl = self.interval * 3
+        ttl = max(300, self.interval * 3)  # outlasts a slow cycle; a clean stop releases it at once
         row = self.e.db.one(
             "INSERT INTO app_settings (key, value) VALUES ('worker_lease', jsonb_build_object('owner', %s::text, "
             "'until', extract(epoch from now()) + %s)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value "
@@ -66,6 +66,36 @@ class Worker(threading.Thread):
     def trigger(self) -> None:
         self._wake.set()
 
+    def release(self) -> None:
+        try:
+            self.e.db.exec("DELETE FROM app_settings WHERE key='worker_lease' AND value->>'owner' = %s", (self.owner,))
+        except Exception:  # noqa: BLE001
+            pass
+
     def stop(self) -> None:
         self._stop.set()
         self._wake.set()
+        self.release()
+
+
+def main() -> None:
+    """Headless monitor (no web UI): `python -m glowleaf.worker`. Checks Gmail every GLOWLEAF_POLL_INTERVAL_S
+    seconds (default 60), runs reminders/timers, sends queued emails and the summary. Meant to run as a macOS
+    LaunchAgent so it keeps going without any browser tab open."""
+    import signal
+
+    from .api import build_engine
+    from .config import load_settings
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    s = load_settings()
+    w = Worker(build_engine(s), s.poll_interval_s)
+    signal.signal(signal.SIGTERM, lambda *_: w.stop())
+    log.info("glowleaf monitor started as %s, every %ss", w.owner, w.interval)
+    try:
+        w.run()
+    finally:
+        w.release()
+
+
+if __name__ == "__main__":
+    main()
