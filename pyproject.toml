@@ -1,0 +1,31 @@
+# Packages only gmail_oauth, so any project can `pip install -e /Users/adiayella/cx_agent` and `import gmail_oauth`.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gmail-oauth"
+version = "0.2.0"
+description = "Google OAuth 2.0 + Gmail API (read, search, drafts, send, reply, inbox auto-reply) with encrypted token storage"
+requires-python = ">=3.10"
+dependencies = [
+    "python-dotenv>=1.0",
+    "google-auth>=2.30",
+    "google-auth-oauthlib>=1.2",
+    "google-api-python-client>=2.130",
+    "cryptography>=42",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+web = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
+mcp = ["mcp>=1.2"]
+dev = ["pytest>=8", "httpx>=0.27", "fastapi>=0.110"]
+
+[project.scripts]
+gmail-oauth = "gmail_oauth.cli:main"
+gmail-oauth-mcp = "gmail_oauth.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["gmail_oauth*"]
+exclude = ["gmail_oauth.tests*"]

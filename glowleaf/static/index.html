@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glowleaf Outreach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 26C6 12 16 5 27 5c0 12-8 21-21 21z' fill='%233d8a8d'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">
+        <svg width="52" height="52" viewBox="0 0 64 64"><path d="M12 52C12 26 30 12 54 10c0 24-16 42-42 42z" fill="#8fcfc6"/><path d="M14 50C24 38 34 28 48 18" stroke="#2c3e55" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+      </div>
+      <h2>Glowleaf</h2>
+      <small>Creator outreach desk</small>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#dashboard" data-v="dashboard"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Dashboard</a>
+      <a href="#upload" data-v="upload"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5zM12 3 6 9h4v6h4V9h4z"/></svg>Upload roster</a>
+      <a href="#creators" data-v="creators"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 1a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm8 1c-3 0-8 1.5-8 4.5V20h16v-2.5C24 14.5 19 13 16 13zM8 13.3C5.4 13.6 0 14.9 0 17.5V20h6v-2.5a5 5 0 0 1 2-4.2z"/></svg>Creators</a>
+      <a href="#escalations" data-v="escalations"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22zm1 15h-2v-2h2zm0-4h-2V9h2z"/></svg>Escalations<span class="count hidden" id="navEsc"></span></a>
+      <a href="#emails" data-v="emails"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg>Emails</a>
+      <a href="#reports" data-v="reports"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20h4V10H4zm6 0h4V4h-4zm6 0h4v-7h-4z"/></svg>Reports</a>
+      <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 3.5-3.5 3.5 3.5 0 0 1-3.5 3.5z"/></svg>Settings</a>
+    </nav>
+    <div class="mode-card">
+      <div class="shield"><svg width="52" height="52" viewBox="0 0 64 64"><path d="M32 6 10 14v16c0 14 9 24 22 28 13-4 22-14 22-28V14z" fill="#dfe7ee" opacity=".92"/><path d="M22 32l7 7 13-14" stroke="#3d8a8d" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h4 id="modeTitle">Draft mode</h4>
+      <p id="modeText">Emails are saved as Gmail drafts. Nothing reaches creators.</p>
+      <button class="btn small" id="modeBtn">Enable live sending</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <h1 id="title">Dashboard</h1>
+      <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="#55677a"><path d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1-6 6 6 6 0 0 1 6-6z"/></svg><input id="search" placeholder="Search creators, invites..."></label>
+      <div class="spacer"></div>
+      <button class="iconbtn" title="Pending manager decisions" onclick="location.hash='#escalations'"><svg width="22" height="22" viewBox="0 0 24 24" fill="#3a4d63"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z"/></svg><span class="badge hidden" id="bell"></span></button>
+      <button class="iconbtn avatar" title="Gmail account" id="acct"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4 0-9 2-9 5v2h18v-2c0-3-5-5-9-5z"/></svg></button>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section data-view="dashboard">
+      <div class="hero">
+        <svg class="bottle" width="120" height="150" viewBox="0 0 120 150">
+          <rect x="44" y="6" width="32" height="18" rx="5" fill="#dfe7ee"/><rect x="50" y="22" width="20" height="14" fill="#b9c6d3"/>
+          <rect x="26" y="34" width="68" height="108" rx="20" fill="#8fcfc6" opacity=".9"/>
+          <rect x="34" y="62" width="52" height="46" rx="10" fill="#f4f8fb" opacity=".85"/>
+          <path d="M48 96c0-14 8-22 22-24 0 14-8 24-22 24z" fill="#3d8a8d"/>
+          <rect x="34" y="40" width="10" height="90" rx="5" fill="#fff" opacity=".25"/>
+        </svg>
+        <div>
+          <h2 id="greet">Good evening!</h2>
+          <p id="heroLine">Time to lock your next campaign.</p>
+          <button class="btn" onclick="location.hash='#upload'">&#9650; Upload roster</button>
+        </div>
+        <svg class="plant" width="130" height="150" viewBox="0 0 130 150">
+          <path d="M65 100C40 90 24 66 30 40c18 10 32 30 35 60z" fill="#6f9a87"/><path d="M65 100c22-12 34-38 26-62-16 12-26 34-26 62z" fill="#7fae96"/>
+          <path d="M65 100C50 70 54 40 66 18c12 24 12 56-1 82z" fill="#5f8a77"/><path d="M65 100C42 104 22 96 12 78c22-4 40 4 53 22z" fill="#86b39c"/>
+          <path d="M40 98h50l-6 46H46z" fill="#3a4d63"/><rect x="36" y="94" width="58" height="10" rx="4" fill="#4a5f78"/>
+        </svg>
+      </div>
+
+      <div class="stats" style="margin-top:22px">
+        <div class="stat teal"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#2f6f72"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg></div><div class="label">Total invitations</div><div class="value" id="cTotal">0</div><div class="sub" id="cTotalSub">&nbsp;</div></div>
+        <div class="stat grey"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#3d8a8d"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div><div class="label">Confirmed</div><div class="value" id="cConf">0</div><div class="sub" id="cConfSub">&nbsp;</div></div>
+        <div class="stat ice"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#5b7fa6"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 11h-5v-2h3V6h2z"/></svg></div><div class="label">No response</div><div class="value" id="cNoResp">0</div><div class="sub">after one reminder</div></div>
+        <div class="stat lav"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#4b4c86"><path d="M12 2C9 6 6 8.6 6 13a6 6 0 0 0 12 0c0-4.4-3-7-6-11z"/></svg></div><div class="label">Declined</div><div class="value" id="cDecl">0</div><div class="sub">polite no, closed</div></div>
+      </div>
+      <div class="chips" style="margin-top:18px">
+        <div class="glass chip"><i class="dot" style="background:var(--c-pending)"></i><span>Pending negotiations</span><b id="cPend">0</b></div>
+        <div class="glass chip"><i class="dot" style="background:var(--c-manager)"></i><span>Pending manager decisions</span><b id="cMgr">0</b></div>
+        <div class="glass chip"><i class="dot" style="background:#c9a24a"></i><span>Escalated (ever)</span><b id="cEsc">0</b></div>
+        <div class="glass chip"><i class="dot" style="background:var(--c-dnc)"></i><span>Do not contact</span><b id="cDnc">0</b></div>
+      </div>
+
+      <div class="grid2" style="margin-top:18px">
+        <div class="glass"><h3>Outreach pipeline <span class="right faint" id="pipeNote"></span></h3><div class="bars" id="bars"></div></div>
+        <div class="glass"><h3>Outcome mix</h3><div class="donut-wrap"><svg id="donut" width="170" height="170" viewBox="0 0 42 42"></svg><div class="legend" id="legend"></div></div></div>
+      </div>
+
+      <div class="grid2b" style="margin-top:18px">
+        <div class="glass"><h3>Recent conversations <button class="btn ghost small right" onclick="location.hash='#emails'">See all</button></h3><div class="rlist" id="recent"></div></div>
+        <div class="glass"><h3>Current upload <button class="btn ghost small right" onclick="location.hash='#reports'">Report</button></h3><div id="batchCard"></div></div>
+      </div>
+
+      <div class="glass banner" style="margin-top:18px">
+        <svg class="star" width="54" height="54" viewBox="0 0 64 64"><path d="M32 6l7.6 16 17.4 2.4-12.6 12.2 3 17.4L32 45.8 16.6 54l3-17.4L7 24.4 24.4 22z" fill="#eef3f7" stroke="#b9c6d3" stroke-width="2"/><circle cx="26" cy="31" r="2" fill="#3a4d63"/><circle cx="38" cy="31" r="2" fill="#3a4d63"/><path d="M27 38q5 4 10 0" stroke="#3a4d63" stroke-width="2" fill="none"/></svg>
+        <div class="grow"><div class="t" id="monTitle">Inbox monitor</div><div class="s" id="monText">Checking status...</div></div>
+        <button class="btn" id="runNow">Check inbox now</button>
+      </div>
+    </section>
+
+    <!-- UPLOAD -->
+    <section data-view="upload" class="hidden">
+      <div class="glass">
+        <h3>Upload the creator roster</h3>
+        <p class="muted" style="margin-top:-6px">One workbook with a <b>Creators</b> sheet (creator_id, name, email, niche, standard_fee, max_fee) and an <b>Invitations</b> sheet (invite_id, creator_id, campaign, deliverables, post_deadline, manager_email). If anything is wrong, the manager is emailed the problems and no creator is contacted.</p>
+        <div class="drop" id="drop">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="#3d8a8d"><path d="M19 13v6H5v-6H3v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6zM12 3 7 8h4v7h2V8h4z"/></svg>
+          <p><b>Drop the .xlsx here</b> or <label style="color:var(--teal);cursor:pointer;text-decoration:underline">browse<input type="file" id="file" accept=".xlsx,.xlsm" hidden></label></p>
+          <p class="faint" id="modeHint"></p>
+        </div>
+        <div id="uploadResult"></div>
+      </div>
+      <div class="glass" style="margin-top:18px"><h3>Previous uploads</h3><div id="batches"></div></div>
+    </section>
+
+    <!-- CREATORS -->
+    <section data-view="creators" class="hidden">
+      <div class="glass"><h3>Creator communication <span class="right row"><select id="batchSel"></select></span></h3>
+        <div style="overflow-x:auto"><table id="invTable"></table></div></div>
+    </section>
+
+    <!-- ESCALATIONS -->
+    <section data-view="escalations" class="hidden"><div id="escList"></div></section>
+
+    <!-- EMAILS -->
+    <section data-view="emails" class="hidden">
+      <div class="split">
+        <div class="glass"><h3>Emails <span class="right row"><select id="emailFilter"><option value="">All</option><option value="out">Sent / drafted</option><option value="in">Received</option><option value="manager">Manager</option></select></span></h3><div class="elist" id="elist"></div></div>
+        <div class="glass" id="epreview"><div class="empty">Pick an email to preview it with its conversation.</div></div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section data-view="reports" class="hidden">
+      <div class="glass"><h3>Final report <span class="right row"><select id="repSel"></select><a class="btn ghost small" id="xlsx" href="#">Download Excel</a><button class="btn small" id="sendSummary">Send summary now</button><button class="btn danger small" id="cancelBatch">Cancel upload</button></span></h3>
+        <div id="repStats" class="chips" style="margin-bottom:16px"></div>
+        <div class="grid2b">
+          <div><h4 style="margin:0 0 8px">Invitation-wise outcomes (summary format)</h4><pre class="mono glass" id="repLines" style="margin:0;padding:14px"></pre></div>
+          <div><h4 style="margin:0 0 8px">Summary email</h4><div class="glass" id="repEmail" style="padding:14px"></div></div>
+        </div>
+        <h4 style="margin:18px 0 8px">Details</h4><div style="overflow-x:auto"><table id="repTable"></table></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section data-view="settings" class="hidden">
+      <div class="grid2b">
+        <div class="glass"><h3>Connections</h3><div id="conn"></div></div>
+        <div class="glass"><h3>Sending</h3><div id="sendBox"></div></div>
+      </div>
+      <div class="glass" style="margin-top:18px"><h3>Do-not-contact list</h3>
+        <p class="muted" style="margin-top:-6px">Creators here are never emailed. They are added automatically when someone asks not to be contacted; on every upload, anyone on this list is flagged and skipped.</p>
+        <div class="row" style="margin-bottom:12px"><input class="txt" id="dncEmail" placeholder="email"><input class="txt" id="dncName" placeholder="name (optional)"><input class="txt" id="dncReason" placeholder="reason"><button class="btn small" id="dncAdd">Add</button></div>
+        <table id="dncTable"></table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<div class="drawer" id="drawer"></div>
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

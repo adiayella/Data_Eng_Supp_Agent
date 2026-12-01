@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{glowleaf/tests/**,gmail_oauth/tests/**,**/__pycache__/**}"
+    }
+  },
+  "crons": [
+    { "path": "/api/cron/tick", "schedule": "30 3 * * *" }
+  ]
+}

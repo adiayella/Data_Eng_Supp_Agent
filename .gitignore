@@ -10,3 +10,13 @@ perfora_ledger/data/ledger.jsonl
 outreach_agent/data/runs.json
 outreach_agent/data/runs.json.tmp
 .claude/
+content_desk/data/desk.json
+content_desk/data/desk.json.tmp
+content_desk/data/telegram_offset.json
+sprinto_outreach/data/*.sqlite3*
+sprinto_outreach/data/gemini_holds.json
+gmail_oauth/data/*.sqlite3*
+client_secret*.json
+gmail_oauth/data/
+gmail_oauth.egg-info/
+.vercel/

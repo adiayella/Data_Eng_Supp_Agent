@@ -1,0 +1,20 @@
+# Runs the Glowleaf inbox monitor every 5 minutes on the hosted (Vercel) app, because Vercel's Hobby plan only
+# allows daily cron jobs. Needs two repository secrets: GLOWLEAF_URL (e.g. https://glowleaf-creator-outreach-ebon.vercel.app)
+# and GLOWLEAF_CRON_SECRET (same value as CRON_SECRET on Vercel). Scheduled workflows run from the default branch.
+name: glowleaf-monitor
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Run one monitor cycle
+        env:
+          URL: ${{ secrets.GLOWLEAF_URL }}
+          SECRET: ${{ secrets.GLOWLEAF_CRON_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then echo "secrets not set; skipping"; exit 0; fi
+          curl -fsS --max-time 300 -H "Authorization: Bearer $SECRET" "$URL/api/cron/tick"
