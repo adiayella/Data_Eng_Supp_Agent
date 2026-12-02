@@ -101,6 +101,18 @@ above, the manager is asked first; without the manager's explicit approval the a
 * **Settings → Send test email** sends one email to the connected account itself.
 * **Sidebar → Enable live sending** switches from Gmail drafts to real sending (drafted invitations go out then).
 
+## Always on (no laptop needed)
+
+The hosted app checks Gmail, runs reminder / no-response timers and sends summaries on its own:
+
+1. **GitHub Actions** (`.github/workflows/glowleaf-monitor.yml`, on `main`) calls `POST /api/heartbeat` every
+   5 minutes. The endpoint runs one monitor cycle and skips if one ran in the last 50 seconds.
+2. **Vercel Cron**: 24 once-a-day schedules (one per hour) call `/api/cron/tick` as a backup.
+3. The open dashboard checks every 20 s; the Mac copy / LaunchAgent (optional) every 60 s.
+4. Optional: Gmail push (below) for replies within seconds.
+
+Each cycle releases its lock when done, so any of these can run the next one.
+
 ## Instant updates (Gmail push)
 
 Vercel's Hobby plan allows only a daily cron, so the hosted app is told about new mail by Gmail itself:
