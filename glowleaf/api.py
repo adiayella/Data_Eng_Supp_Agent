@@ -221,13 +221,13 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
         return {"sent": True, "message_id": res.message_id}
 
     @app.api_route("/api/heartbeat", methods=["GET", "POST"])
-    def heartbeat():
+    def heartbeat(src: str = "unknown", slot: str = ""):
         """Called every few minutes by an external scheduler (GitHub Actions) so the monitor runs 24/7 on the hosted
         app. Safe to call often: if a check ran in the last 50 seconds it does nothing."""
         recent = db.val("SELECT count(*) FROM monitor_events WHERE kind='poll' AND created_at > now() - interval '50 seconds'")
         if recent:
             return {"skipped": "checked less than a minute ago"}
-        db.monitor("heartbeat")
+        db.monitor("heartbeat", source=src[:20], slot=slot[:5])
         return worker.run_once()
 
     @app.post("/api/run-now")

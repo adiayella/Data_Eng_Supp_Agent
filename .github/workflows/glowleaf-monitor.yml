@@ -14,4 +14,4 @@ jobs:
       - name: Run one monitor cycle on the live app
         run: |
           curl -sS --fail-with-body --max-time 300 -X POST \
-            https://glowleaf-creator-outreach-ebon.vercel.app/api/heartbeat
+            https://glowleaf-creator-outreach-ebon.vercel.app/api/heartbeat?src=github
