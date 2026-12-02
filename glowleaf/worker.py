@@ -49,6 +49,7 @@ class Worker(threading.Thread):
             out["tick_error"] = str(ex)
         out["took_s"] = round(time.time() - started, 1)
         self.last_run = out
+        self.release()  # the lock only needs to cover this cycle; other instances may check right after
         return out
 
     def run(self) -> None:

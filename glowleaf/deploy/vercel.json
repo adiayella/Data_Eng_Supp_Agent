@@ -7,6 +7,101 @@
     }
   },
   "crons": [
-    { "path": "/api/cron/tick", "schedule": "30 3 * * *" }
+    {
+      "path": "/api/cron/tick?slot=0",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=1",
+      "schedule": "7 1 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=2",
+      "schedule": "14 2 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=3",
+      "schedule": "21 3 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=4",
+      "schedule": "28 4 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=5",
+      "schedule": "35 5 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=6",
+      "schedule": "42 6 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=7",
+      "schedule": "49 7 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=8",
+      "schedule": "56 8 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=9",
+      "schedule": "3 9 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=10",
+      "schedule": "10 10 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=11",
+      "schedule": "17 11 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=12",
+      "schedule": "24 12 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=13",
+      "schedule": "31 13 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=14",
+      "schedule": "38 14 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=15",
+      "schedule": "45 15 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=16",
+      "schedule": "52 16 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=17",
+      "schedule": "59 17 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=18",
+      "schedule": "6 18 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=19",
+      "schedule": "13 19 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=20",
+      "schedule": "20 20 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=21",
+      "schedule": "27 21 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=22",
+      "schedule": "34 22 * * *"
+    },
+    {
+      "path": "/api/cron/tick?slot=23",
+      "schedule": "41 23 * * *"
+    }
   ]
 }
