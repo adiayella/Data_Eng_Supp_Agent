@@ -1,0 +1,17 @@
+# Keeps the Glowleaf creator-outreach monitor running 24/7: every 5 minutes it asks the hosted app to check Gmail,
+# handle replies, run reminder / no-response timers and send summaries. No secrets needed: the endpoint only runs a
+# check (and skips if one ran in the last minute). Scheduled workflows run from the default branch (main).
+name: glowleaf-monitor
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Run one monitor cycle on the live app
+        run: |
+          curl -sS --fail-with-body --max-time 300 -X POST \
+            https://glowleaf-creator-outreach-ebon.vercel.app/api/heartbeat
