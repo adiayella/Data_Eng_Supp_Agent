@@ -108,7 +108,7 @@ async function renderDashboard() {
   if (s) {
     const lr = s.worker || {};
     $("#monTitle").textContent = s.gmail.connected ? "Inbox monitor" : "Gmail is not connected";
-    $("#monText").textContent = `Inbox checked ${s.last_poll ? ago(s.last_poll.created_at) : "not yet"}${s.worker_alive ? " · checks every " + s.timers.poll_interval_s + "s" : ""} · ${s.send_mode === "live" ? "live sending" : "draft mode"}${s.uncertain_sends ? ` · ${s.uncertain_sends} send(s) need checking` : ""}`;
+    $("#monText").textContent = `${s.fast_mode?.active ? "Fast mode: checking every minute until " + new Date(s.fast_mode.until * 1000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + " · " : ""}Inbox checked ${s.last_poll ? ago(s.last_poll.created_at) : "not yet"}${s.worker_alive ? " · checks every " + s.timers.poll_interval_s + "s" : ""} · ${s.send_mode === "live" ? "live sending" : "draft mode"}${s.uncertain_sends ? ` · ${s.uncertain_sends} send(s) need checking` : ""}`;
   }
 }
 function setBell(n) { const b = $("#bell"), e = $("#navEsc"); [b, e].forEach((x) => { x.textContent = n; x.classList.toggle("hidden", !n); }); }
@@ -127,7 +127,7 @@ async function upload(f) {
     if (!r.ok) {
       $("#uploadResult").innerHTML = `<div class="alert err"><b>The file has problems, so nothing was sent to any creator.</b>${r.manager_notified.length ? ` The manager (${r.manager_notified.map(esc).join(", ")}) has been emailed this list.` : " No valid manager email was found, so nobody could be notified."}<ul>${r.errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
     } else {
-      $("#uploadResult").innerHTML = `<div class="alert ok"><b>${r.invitations} invitation(s) accepted</b> (upload #${r.batch_id}). ${r.queued} invitation email(s) ${r.send_mode === "live" ? "sent" : "saved as Gmail drafts"}.</div>` +
+      $("#uploadResult").innerHTML = `<div class="alert ok"><b>${r.invitations} invitation(s) accepted</b> (upload #${r.batch_id}). ${r.queued} invitation email(s) ${r.send_mode === "live" ? "sent" : "saved as Gmail drafts"}.${r.fast_mode_minutes ? ` Replies are now checked every minute for the next ${r.fast_mode_minutes} minutes.` : ""}</div>` +
         (r.blocked_message ? `<div class="alert warn"><b>Previously opted out / rejected:</b> ${esc(r.blocked_message)}</div>` : "") +
         (r.warnings.length ? `<div class="alert warn">Warnings:<ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "");
     }

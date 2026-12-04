@@ -36,5 +36,5 @@ npx -y vercel@latest deploy --prod --yes --scope mesa-2a1a \
   --env CRON_SECRET="$(get GLOWLEAF_CRON_SECRET "$KEYS")" \
   --env GLOWLEAF_PUSH_TOKEN="$(get GLOWLEAF_PUSH_TOKEN "$KEYS")" \
   --env GLOWLEAF_PUBSUB_TOPIC="$TOPIC" \
-  --env GLOWLEAF_RUN_WORKER=0 --env GLOWLEAF_SEND_MODE=draft
+  --env GLOWLEAF_RUN_WORKER=0 --env GLOWLEAF_SEND_MODE=live
 echo "DEPLOY DONE"

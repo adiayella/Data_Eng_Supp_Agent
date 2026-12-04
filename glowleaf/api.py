@@ -6,9 +6,12 @@ import dataclasses
 import hmac
 import io
 import os
+import uuid
+import time
 import logging
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -189,6 +192,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
                          "endpoint": (f"{public_url}/api/gmail/push?token={push_token}" if public_url and push_token
                                       else None),
                          "last_push": db.val("SELECT max(created_at) FROM monitor_events WHERE kind='gmail_push_received'")},
+                "fast_mode": {"active": fast_active(), "until": fast_state().get("until")},
                 "last_poll": db.one("SELECT created_at, detail FROM monitor_events WHERE kind='poll' "
                                     "ORDER BY id DESC LIMIT 1"),
                 "timers": {"reminder_after_min": s.reminder_after_min, "no_response_after_min": s.no_response_after_min,
@@ -220,10 +224,64 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
         db.monitor("gmail_test_send", to=me["email"], message_id=res.message_id)
         return {"sent": True, "message_id": res.message_id}
 
+    # ---- fast mode: after an upload, check Gmail every ~60 s for a while, with no browser or Mac needed --------
+    # Serverless functions can't run forever, so each /api/fast-loop call checks once a minute for ~3 minutes and
+    # then starts the next call itself. The window lives in Neon; if the chain ever breaks, the next scheduled
+    # heartbeat (or an open dashboard) restarts it.
+    fast_window_min = int(os.environ.get("GLOWLEAF_FAST_WINDOW_MIN", "120"))
+    loop_budget_s = 170  # + one slow check stays under Vercel's 300-second limit, so the next link always starts
+
+    def fast_state() -> dict:
+        return db.setting("fast_mode") or {}
+
+    def fast_active() -> bool:
+        return fast_state().get("until", 0) > time.time()
+
+    def start_chain(base_url: str, reason: str) -> None:
+        st = {**fast_state(), "chain": uuid.uuid4().hex[:10], "beat": time.time()}
+        db.set_setting("fast_mode", st)
+        db.monitor("fast_chain_start", reason=reason, chain=st["chain"])
+        fire_next(base_url, st["chain"])
+
+    def fire_next(base_url: str, chain: str) -> None:
+        try:  # fire-and-forget: the next call keeps running after we stop waiting for it
+            httpx.post(f"{base_url.rstrip('/')}/api/fast-loop", params={"chain": chain}, timeout=2.5)
+        except httpx.HTTPError:
+            pass
+
+    def ensure_chain(request: Request, reason: str) -> None:
+        st = fast_state()
+        if st.get("until", 0) > time.time() and st.get("beat", 0) < time.time() - 150:
+            start_chain(str(request.base_url), reason)
+
+    def check_if_due() -> dict | None:
+        if db.val("SELECT count(*) FROM monitor_events WHERE kind='poll' AND created_at > now() - interval '50 seconds'"):
+            return None
+        return worker.run_once()
+
+    @app.post("/api/fast-loop")
+    def fast_loop(request: Request, chain: str = ""):
+        started, runs = time.time(), 0
+        while time.time() - started < loop_budget_s:
+            st = fast_state()
+            if st.get("until", 0) <= time.time():
+                return {"stopped": "fast-mode window is over", "runs": runs}
+            if st.get("chain") != chain:
+                return {"stopped": "superseded by a newer chain", "runs": runs}
+            db.set_setting("fast_mode", {**st, "beat": time.time()})
+            t0 = time.time()
+            if check_if_due() is not None:
+                runs += 1
+            time.sleep(max(1.0, 60 - (time.time() - t0)))
+        if fast_active() and fast_state().get("chain") == chain:
+            fire_next(str(request.base_url), chain)
+        return {"continued": True, "runs": runs}
+
     @app.api_route("/api/heartbeat", methods=["GET", "POST"])
-    def heartbeat(src: str = "unknown", slot: str = ""):
+    def heartbeat(request: Request, src: str = "unknown", slot: str = ""):
         """Called every few minutes by an external scheduler (GitHub Actions) so the monitor runs 24/7 on the hosted
         app. Safe to call often: if a check ran in the last 50 seconds it does nothing."""
+        ensure_chain(request, f"restarted by heartbeat ({src})")
         recent = db.val("SELECT count(*) FROM monitor_events WHERE kind='poll' AND created_at > now() - interval '50 seconds'")
         if recent:
             return {"skipped": "checked less than a minute ago"}
@@ -231,18 +289,25 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
         return worker.run_once()
 
     @app.post("/api/run-now")
-    def run_now():
+    def run_now(request: Request):
+        ensure_chain(request, "restarted by dashboard")
         return worker.run_once()
 
     # ---- upload -------------------------------------------------------------------------------------------
     @app.post("/api/upload")
-    async def upload(file: UploadFile = File(...)):
+    async def upload(request: Request, file: UploadFile = File(...)):
         data = await file.read()
         if len(data) > MAX_UPLOAD:
             raise HTTPException(413, "File too large (5 MB max)")
         if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
             raise HTTPException(400, "Please upload an .xlsx workbook")
-        return e.upload(file.filename, data)
+        result = e.upload(file.filename, data)
+        if result.get("ok"):  # start fast mode: a check every minute for the next GLOWLEAF_FAST_WINDOW_MIN minutes
+            db.set_setting("fast_mode", {**fast_state(), "until": time.time() + fast_window_min * 60,
+                                         "started": time.time()})
+            start_chain(str(request.base_url), f"upload #{result['batch_id']}")
+            result["fast_mode_minutes"] = fast_window_min
+        return result
 
     # ---- overview -----------------------------------------------------------------------------------------
     @app.get("/api/batches")
