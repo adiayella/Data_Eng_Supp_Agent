@@ -8,100 +8,388 @@
   },
   "crons": [
     {
-      "path": "/api/heartbeat?src=vercel&slot=0",
+      "path": "/api/heartbeat?src=vercel&slot=0000",
       "schedule": "0 0 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=1",
-      "schedule": "7 1 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0015",
+      "schedule": "15 0 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=2",
-      "schedule": "14 2 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0030",
+      "schedule": "30 0 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=3",
-      "schedule": "21 3 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0045",
+      "schedule": "45 0 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=4",
-      "schedule": "28 4 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0100",
+      "schedule": "0 1 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=5",
-      "schedule": "35 5 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0115",
+      "schedule": "15 1 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=6",
-      "schedule": "42 6 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0130",
+      "schedule": "30 1 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=7",
-      "schedule": "49 7 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0145",
+      "schedule": "45 1 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=8",
-      "schedule": "56 8 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0200",
+      "schedule": "0 2 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=9",
-      "schedule": "3 9 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0215",
+      "schedule": "15 2 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=10",
-      "schedule": "10 10 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0230",
+      "schedule": "30 2 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=11",
-      "schedule": "17 11 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0245",
+      "schedule": "45 2 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=12",
-      "schedule": "24 12 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0300",
+      "schedule": "0 3 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=13",
-      "schedule": "31 13 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0315",
+      "schedule": "15 3 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=14",
-      "schedule": "38 14 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=0330",
+      "schedule": "30 3 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=15",
+      "path": "/api/heartbeat?src=vercel&slot=0345",
+      "schedule": "45 3 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0400",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0415",
+      "schedule": "15 4 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0430",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0445",
+      "schedule": "45 4 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0500",
+      "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0515",
+      "schedule": "15 5 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0530",
+      "schedule": "30 5 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0545",
+      "schedule": "45 5 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0600",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0615",
+      "schedule": "15 6 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0630",
+      "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0645",
+      "schedule": "45 6 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0700",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0715",
+      "schedule": "15 7 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0730",
+      "schedule": "30 7 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0745",
+      "schedule": "45 7 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0800",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0815",
+      "schedule": "15 8 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0830",
+      "schedule": "30 8 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0845",
+      "schedule": "45 8 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0900",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0915",
+      "schedule": "15 9 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0930",
+      "schedule": "30 9 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=0945",
+      "schedule": "45 9 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1000",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1015",
+      "schedule": "15 10 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1030",
+      "schedule": "30 10 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1045",
+      "schedule": "45 10 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1100",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1115",
+      "schedule": "15 11 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1130",
+      "schedule": "30 11 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1145",
+      "schedule": "45 11 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1200",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1215",
+      "schedule": "15 12 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1230",
+      "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1245",
+      "schedule": "45 12 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1300",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1315",
+      "schedule": "15 13 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1330",
+      "schedule": "30 13 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1345",
+      "schedule": "45 13 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1400",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1415",
+      "schedule": "15 14 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1430",
+      "schedule": "30 14 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1445",
+      "schedule": "45 14 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1500",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1515",
+      "schedule": "15 15 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1530",
+      "schedule": "30 15 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1545",
       "schedule": "45 15 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=16",
-      "schedule": "52 16 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1600",
+      "schedule": "0 16 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=17",
-      "schedule": "59 17 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1615",
+      "schedule": "15 16 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=18",
-      "schedule": "6 18 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1630",
+      "schedule": "30 16 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=19",
-      "schedule": "13 19 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1645",
+      "schedule": "45 16 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=20",
-      "schedule": "20 20 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1700",
+      "schedule": "0 17 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=21",
-      "schedule": "27 21 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1715",
+      "schedule": "15 17 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=22",
-      "schedule": "34 22 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1730",
+      "schedule": "30 17 * * *"
     },
     {
-      "path": "/api/heartbeat?src=vercel&slot=23",
-      "schedule": "41 23 * * *"
+      "path": "/api/heartbeat?src=vercel&slot=1745",
+      "schedule": "45 17 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1800",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1815",
+      "schedule": "15 18 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1830",
+      "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1845",
+      "schedule": "45 18 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1900",
+      "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1915",
+      "schedule": "15 19 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1930",
+      "schedule": "30 19 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=1945",
+      "schedule": "45 19 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2000",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2015",
+      "schedule": "15 20 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2030",
+      "schedule": "30 20 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2045",
+      "schedule": "45 20 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2100",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2115",
+      "schedule": "15 21 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2130",
+      "schedule": "30 21 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2145",
+      "schedule": "45 21 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2200",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2215",
+      "schedule": "15 22 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2230",
+      "schedule": "30 22 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2245",
+      "schedule": "45 22 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2300",
+      "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2315",
+      "schedule": "15 23 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2330",
+      "schedule": "30 23 * * *"
+    },
+    {
+      "path": "/api/heartbeat?src=vercel&slot=2345",
+      "schedule": "45 23 * * *"
     }
   ]
 }
